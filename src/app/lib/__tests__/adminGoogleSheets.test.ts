@@ -32,7 +32,11 @@ vi.mock("googleapis", () => ({
   },
 }));
 
-import { updateSongMetadata, upsertChannel } from "../adminGoogleSheets";
+import {
+  updateSongLiveCallV2,
+  updateSongMetadata,
+  upsertChannel,
+} from "../adminGoogleSheets";
 
 const originalSpreadsheetId = process.env.SPREADSHEET_ID;
 const originalServiceAccountEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
@@ -203,5 +207,95 @@ describe("adminGoogleSheets", () => {
         }),
       ]),
     );
+  });
+
+  const liveCallSheet = (headers: string[]) => ({
+    data: {
+      sheets: [
+        {
+          properties: { title: "オリ曲" },
+          data: [
+            {
+              rowData: [
+                row(headers),
+                row([
+                  "1",
+                  { userEnteredValue: { boolValue: true } },
+                  "Song",
+                  "AZKi",
+                  {
+                    formattedValue: "Song MV",
+                    hyperlink: "https://youtu.be/abcdefghijk",
+                  },
+                  { userEnteredValue: { numberValue: 0 } },
+                  "old",
+                ]),
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  it("楽曲行のライブコールv2列だけをRAWで更新する", async () => {
+    getMock.mockResolvedValue(
+      liveCallSheet([
+        "#",
+        "Enabled",
+        "曲名",
+        "アーティスト",
+        "動画",
+        "start",
+        "ライブコールv2",
+      ]),
+    );
+
+    const result = await updateSongLiveCallV2({
+      videoId: "abcdefghijk",
+      start: 0,
+      matchTitle: "Song",
+      matchArtist: "AZKi",
+      liveCallV2: "[00:57.00]{でっかい！}\n[00:58.00]",
+    });
+
+    expect(result).toEqual({
+      sheetName: "オリ曲",
+      rowNumber: 2,
+      videoId: "abcdefghijk",
+      start: 0,
+    });
+    expect(batchUpdateMock).toHaveBeenCalledTimes(1);
+    expect(batchUpdateMock.mock.calls[0]?.[0]?.requestBody).toEqual({
+      valueInputOption: "RAW",
+      data: [
+        {
+          range: "'オリ曲'!G2",
+          values: [["[00:57.00]{でっかい！}\n[00:58.00]"]],
+        },
+      ],
+    });
+  });
+
+  it("ライブコールv2列がない、または書式が読めなければ書き込まない", async () => {
+    getMock.mockResolvedValue(
+      liveCallSheet(["#", "Enabled", "曲名", "アーティスト", "動画", "start"]),
+    );
+    await expect(
+      updateSongLiveCallV2({
+        videoId: "abcdefghijk",
+        start: 0,
+        liveCallV2: "[00:57.00]{A}",
+      }),
+    ).rejects.toThrow("ライブコールv2");
+
+    await expect(
+      updateSongLiveCallV2({
+        videoId: "abcdefghijk",
+        start: 0,
+        liveCallV2: "タイムスタンプなし",
+      }),
+    ).rejects.toThrow("書式");
+    expect(batchUpdateMock).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
+import { isAutoAdvanceLocked } from "../lib/autoAdvanceLock";
 import { Song } from "../types/song";
 import { useDebouncedCallback, useMediaQuery } from "@mantine/hooks";
 
@@ -350,6 +351,10 @@ export default function useControlBar({
   // 空白時間の自動スキップ
   useEffect(() => {
     if (!allSongsHaveEnd || songsInVideo.length === 0 || !playerControls) {
+      return;
+    }
+    // コールv2 のタイミング調整中は次の曲へ飛ばさない
+    if (isAutoAdvanceLocked()) {
       return;
     }
 

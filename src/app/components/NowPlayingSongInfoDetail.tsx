@@ -27,6 +27,11 @@ import { FaInfoCircle } from "react-icons/fa";
 import { getCollabUnitName } from "../config/collabUnits";
 import { renderLinkedText } from "../lib/textLinkify";
 import { getDiscographyLink } from "../lib/song";
+import {
+  formatLiveCallV2Time,
+  getLiveCallV2FirstCallStart,
+  parseLiveCallV2,
+} from "../lib/liveCallV2";
 
 interface NowPlayingSongInfoDetailProps {
   currentSong: Song;
@@ -83,6 +88,8 @@ const NowPlayingSongInfoDetail = ({
 
     return hours * 3600 + minutes * 60 + seconds;
   }
+
+  const liveCallV2Lines = parseLiveCallV2(currentSong?.live_call_v2);
 
   return (
     <>
@@ -690,7 +697,7 @@ const NowPlayingSongInfoDetail = ({
               </div>
             )}
 
-            {currentSong && currentSong.live_call && (
+            {currentSong && (currentSong.live_call || liveCallV2Lines) && (
               <div className="flex flex-col lg:flex-row gap-0 lg:gap-1 mt-2 pt-2 border-t border-gray-300/70 select-none">
                 <dt className="text-muted-foreground flex items-start w-full lg:w-48 shrink-0">
                   <span className="inline-flex items-center">
@@ -707,72 +714,117 @@ const NowPlayingSongInfoDetail = ({
                   </span>
                 </dt>
                 <dd className="text-xs lg:text-sm">
-                  {currentSong.live_call.split(/\r?\n/).map((call, index) => {
-                    const match = call.match(
-                      /^(\d{1,2}:\d{2}:\d{2})\s*-\s*(\d{1,2}:\d{2}:\d{2})(.*)$/,
-                    );
-
-                    let callstart = "";
-                    let callend = "";
-                    let calltext = "";
-
-                    if (match) {
-                      callstart = match[1];
-                      callend = match[2];
-                      calltext = match[3];
-                    } else {
-                      return (
-                        <div
-                          key={index}
-                          className="flex flex-col lg:flex-row border-t border-light-gray-200 dark:border-gray-600 my-2"
-                        ></div>
-                      );
-                    }
-                    return (
-                      <div
-                        key={index}
-                        className="flex flex-col lg:flex-row gap-0 lg:gap-1"
-                      >
-                        <span className="text-nowrap inline">
-                          <Link
-                            href={`?v=${currentSong.video_id}&t=${Math.max(0, timeToSeconds(callstart) - 2)}`}
-                            className="text-primary hover:underline dark:text-primary-300"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              changeCurrentSong(
-                                currentSong,
-                                currentSong.video_id,
-                                Math.max(0, timeToSeconds(callstart) - 2),
-                              );
-                            }}
+                  {liveCallV2Lines
+                    ? liveCallV2Lines.map((line, index) => {
+                        const callStart = getLiveCallV2FirstCallStart(line);
+                        const seekTo = Math.max(0, Math.floor(callStart) - 2);
+                        return (
+                          <div
+                            key={index}
+                            className="flex flex-row gap-2"
+                            data-testid="live-call-v2-list-item"
                           >
-                            {callstart}
-                          </Link>{" "}
-                          -{" "}
-                          <Link
-                            href={`?v=${currentSong.video_id}&t=${timeToSeconds(callend)}`}
-                            className="text-primary hover:underline dark:text-primary-300"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              changeCurrentSong(
-                                currentSong,
-                                currentSong.video_id,
-                                timeToSeconds(callend),
-                              );
-                            }}
+                            <Link
+                              href={`?v=${currentSong.video_id}&t=${seekTo}`}
+                              className="text-primary hover:underline dark:text-primary-300 text-nowrap tabular-nums"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                changeCurrentSong(
+                                  currentSong,
+                                  currentSong.video_id,
+                                  seekTo,
+                                );
+                              }}
+                            >
+                              {formatLiveCallV2Time(callStart)}
+                            </Link>
+                            <span className="wrap-break-word break-all whitespace-pre-line">
+                              {line.segments.map((segment, segmentIndex) => (
+                                <span
+                                  key={segmentIndex}
+                                  className={
+                                    segment.type === "call"
+                                      ? "mr-1"
+                                      : "mr-1 text-muted-foreground"
+                                  }
+                                >
+                                  {segment.text}
+                                </span>
+                              ))}
+                            </span>
+                          </div>
+                        );
+                      })
+                    : null}
+                  {!liveCallV2Lines &&
+                    (currentSong.live_call ?? "")
+                      .split(/\r?\n/)
+                      .map((call, index) => {
+                        const match = call.match(
+                          /^(\d{1,2}:\d{2}:\d{2})\s*-\s*(\d{1,2}:\d{2}:\d{2})(.*)$/,
+                        );
+
+                        let callstart = "";
+                        let callend = "";
+                        let calltext = "";
+
+                        if (match) {
+                          callstart = match[1];
+                          callend = match[2];
+                          calltext = match[3];
+                        } else {
+                          return (
+                            <div
+                              key={index}
+                              className="flex flex-col lg:flex-row border-t border-light-gray-200 dark:border-gray-600 my-2"
+                            ></div>
+                          );
+                        }
+                        return (
+                          <div
+                            key={index}
+                            className="flex flex-col lg:flex-row gap-0 lg:gap-1"
                           >
-                            {callend}
-                          </Link>
-                        </span>
-                        <span
-                          className="wrap-break-word break-all"
-                          dangerouslySetInnerHTML={{
-                            __html: calltext.replace(/\\n/g, "<br>"),
-                          }}
-                        ></span>
-                      </div>
-                    );
-                  })}
+                            <span className="text-nowrap inline">
+                              <Link
+                                href={`?v=${currentSong.video_id}&t=${Math.max(0, timeToSeconds(callstart) - 2)}`}
+                                className="text-primary hover:underline dark:text-primary-300"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  changeCurrentSong(
+                                    currentSong,
+                                    currentSong.video_id,
+                                    Math.max(0, timeToSeconds(callstart) - 2),
+                                  );
+                                }}
+                              >
+                                {callstart}
+                              </Link>{" "}
+                              -{" "}
+                              <Link
+                                href={`?v=${currentSong.video_id}&t=${timeToSeconds(callend)}`}
+                                className="text-primary hover:underline dark:text-primary-300"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  changeCurrentSong(
+                                    currentSong,
+                                    currentSong.video_id,
+                                    timeToSeconds(callend),
+                                  );
+                                }}
+                              >
+                                {callend}
+                              </Link>
+                            </span>
+                            <span
+                              className="wrap-break-word break-all"
+                              dangerouslySetInnerHTML={{
+                                __html: calltext.replace(/\\n/g, "<br>"),
+                              }}
+                            ></span>
+                          </div>
+                        );
+                      })}
                 </dd>
               </div>
             )}

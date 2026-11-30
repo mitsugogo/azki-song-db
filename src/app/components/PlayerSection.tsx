@@ -11,6 +11,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
 } from "react";
@@ -21,6 +22,10 @@ import useControlBar from "../hook/useControlBar";
 import SongModeControls from "./SongModeControls";
 import type { YouTubePlayerWithVideoData } from "../hook/usePlayerControls";
 import { renderLinkedText } from "../lib/textLinkify";
+import { parseLiveCallV2 } from "../lib/liveCallV2";
+import LiveCallV2Display from "./LiveCallV2Display";
+import LiveCallV2SyncPanel from "./LiveCallV2SyncPanel";
+import { useAdminMode } from "../context/AdminModeContext";
 import { YouTubeApiVideoResult } from "../types/api/yt/video";
 import { getSongMode } from "./songModeMenu";
 import {
@@ -180,6 +185,20 @@ export default function PlayerSection({
   const isTabletop = layoutMode === "tabletop";
   const isCompactTabletop = isTabletop && tabletopVariant === "compact";
 
+  // コール v2 のタイミング調整でプレイヤーの時刻を直接読むため、インスタンスを保持する
+  const playerInstanceRef = useRef<YouTubePlayerWithVideoData | null>(null);
+  const handlePlayerOnReadyWithRef = useCallback(
+    (event: YouTubeEvent<number> & { target: YouTubePlayerWithVideoData }) => {
+      playerInstanceRef.current = event.target;
+      return handlePlayerOnReady(event);
+    },
+    [handlePlayerOnReady],
+  );
+  const getPlayerInstance = useCallback(
+    () => playerInstanceRef.current as any,
+    [],
+  );
+
   const sharedPlayerSource = useMemo(
     () => ({
       sourceId: "main",
@@ -188,7 +207,7 @@ export default function PlayerSection({
       startTime,
       playerKey,
       zIndex: isTabletop ? 20 : 1,
-      onReady: handlePlayerOnReady as (event: YouTubeEvent<any>) => void,
+      onReady: handlePlayerOnReadyWithRef as (event: YouTubeEvent<any>) => void,
       onStateChange: handleStateChange as (event: YouTubeEvent<any>) => void,
       onError: handlePlayerError as
         ((event: YouTubeEvent<any>) => void) | undefined,
@@ -199,7 +218,7 @@ export default function PlayerSection({
       startTime,
       playerKey,
       isTabletop,
-      handlePlayerOnReady,
+      handlePlayerOnReadyWithRef,
       handleStateChange,
       handlePlayerError,
     ],
@@ -224,6 +243,46 @@ export default function PlayerSection({
     }
     return false;
   }, [controlBar.songsInVideo, currentSong, getSongKey]);
+
+  // ライブコール v2（あれば v1 の代わりに表示）。調整中はそのテキストを優先する
+  // タイミング調整パネルは、管理者がログインして管理者モードを有効にしているときだけ出す
+  const { isAdmin, enabled: isAdminModeEnabled } = useAdminMode();
+  const canSyncLiveCall = isAdmin && isAdminModeEnabled;
+  const [liveCallV2Preview, setLiveCallV2Preview] = useState<string | null>(
+    null,
+  );
+  // シートに保存した内容は、songs API が更新されるまでこちらを使う
+  const [savedLiveCallV2, setSavedLiveCallV2] = useState<{
+    key: string;
+    text: string;
+  } | null>(null);
+  const currentSongKey = currentSong
+    ? `${currentSong.video_id}-${currentSong.start}`
+    : "";
+  const savedLiveCallV2Text =
+    savedLiveCallV2?.key === currentSongKey ? savedLiveCallV2.text : null;
+  const liveCallV2Source =
+    liveCallV2Preview ?? savedLiveCallV2Text ?? currentSong?.live_call_v2;
+  const liveCallV2Lines = useMemo(
+    () => parseLiveCallV2(liveCallV2Source),
+    [liveCallV2Source],
+  );
+
+  const liveCallLabel = (
+    <span className="ml-1 text-muted-foreground text-nowrap">
+      <span className="ml-1 hidden lg:inline">コーレス</span>
+      <FaUser className="inline lg:hidden" />
+      <Tooltip
+        label="コール＆レスポンスは「+αで覚えたら楽しいよ！」というものです。ライブは楽しむことが最優先ですので、無理に覚える必要はありません！"
+        className="hidden lg:inline"
+        w={300}
+        multiline
+        withArrow
+      >
+        <FaInfoCircle className="hidden lg:inline ml-1 -mt-0.75 text-light-gray-300 dark:text-gray-300" />
+      </Tooltip>
+    </span>
+  );
 
   // timedLiveCallText が変更されたら行数を計算
   useEffect(() => {
@@ -398,22 +457,17 @@ export default function PlayerSection({
         </div>
       )}
 
-      {currentSong?.live_call && (
+      {liveCallV2Lines ? (
+        <LiveCallV2Display
+          lines={liveCallV2Lines}
+          currentTime={playerControls?.currentTime ?? 0}
+          isPlaying={isPlaying}
+          label={liveCallLabel}
+        />
+      ) : currentSong?.live_call ? (
         <div className="flex flex-row items-center gap-1 mt-2 p-2 text-sm bg-light-gray-100 dark:bg-gray-800 rounded px-2">
           <div className="flex items-center shrink-0 border-r pr-3 border-light-gray-300 dark:border-gray-300">
-            <span className="ml-1 text-muted-foreground text-nowrap">
-              <span className="ml-1 hidden lg:inline">コーレス</span>
-              <FaUser className="inline lg:hidden" />
-              <Tooltip
-                label="コール＆レスポンスは「+αで覚えたら楽しいよ！」というものです。ライブは楽しむことが最優先ですので、無理に覚える必要はありません！"
-                className="hidden lg:inline"
-                w={300}
-                multiline
-                withArrow
-              >
-                <FaInfoCircle className="hidden lg:inline ml-1 -mt-0.75 text-light-gray-300 dark:text-gray-300" />
-              </Tooltip>
-            </span>
+            {liveCallLabel}
           </div>
           <div
             className={`flex-1 min-w-0 ml-1 w-full relative`}
@@ -453,6 +507,18 @@ export default function PlayerSection({
             </AnimatePresence>
           </div>
         </div>
+      ) : null}
+
+      {canSyncLiveCall && currentSong && (
+        <LiveCallV2SyncPanel
+          key={currentSongKey}
+          song={currentSong}
+          savedText={savedLiveCallV2Text}
+          onSaved={(text) => setSavedLiveCallV2({ key: currentSongKey, text })}
+          getPlayer={getPlayerInstance}
+          seekTo={(seconds) => playerControls?.seekTo(seconds)}
+          onPreviewChange={setLiveCallV2Preview}
+        />
       )}
 
       {showNowPlayingInfo && (

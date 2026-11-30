@@ -1,5 +1,6 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocalStorage } from "@mantine/hooks";
+import { isAutoAdvanceLocked } from "../lib/autoAdvanceLock";
 import { Song } from "../types/song";
 import YouTube, { YouTubeEvent, YouTubePlayer } from "react-youtube";
 import { GlobalPlayerContextType } from "./useGlobalPlayer";
@@ -299,6 +300,9 @@ const usePlayerControls = (
     },
     [],
   );
+
+  // 自動遷移ロック中に曲の終わりで一時停止したか（同じ位置で何度も止めないため）
+  const autoAdvanceLockPausedRef = useRef(false);
 
   // 強制的にPlayerをリセットする
   const resetPlayer = useCallback(() => {
@@ -824,6 +828,27 @@ const usePlayerControls = (
             return;
           }
 
+          // コールv2 のタイミング調整中は次の曲へ進まず、曲の終わりで一時停止する
+          if (isAutoAdvanceLocked()) {
+            const lockedSong = currentSongRef.current;
+            const lockedEnd = Number(lockedSong?.end ?? 0);
+            if (
+              lockedEnd > 0 &&
+              currentVideoId === lockedSong?.video_id &&
+              currentTime >= lockedEnd
+            ) {
+              if (!autoAdvanceLockPausedRef.current) {
+                autoAdvanceLockPausedRef.current = true;
+                try {
+                  player.pauseVideo?.();
+                } catch (_) {}
+              }
+            } else {
+              autoAdvanceLockPausedRef.current = false;
+            }
+            return;
+          }
+
           // 自動切替: 同一動画内で再生位置が次の曲に移った場合、曲名を自動で更新する
           const currentPlayingVideoId = currentSongRef.current?.video_id;
           const isSameVideoPlaying =
@@ -929,6 +954,11 @@ const usePlayerControls = (
           !isNearVideoEnd &&
           !isNearSongEnd
         ) {
+          return;
+        }
+
+        // コールv2 のタイミング調整中は次の曲へ進まない
+        if (isAutoAdvanceLocked()) {
           return;
         }
 

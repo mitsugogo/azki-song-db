@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/app/lib/admin";
-import { updateSongMetadata, upsertChannel } from "@/app/lib/adminGoogleSheets";
+import {
+  updateSongLiveCallV2,
+  updateSongMetadata,
+  upsertChannel,
+} from "@/app/lib/adminGoogleSheets";
 import { getJapaneseYouTubeChannelName } from "@/app/lib/youtubeDataApi";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +55,18 @@ export async function POST(request: Request) {
         broadcastDate: body.broadcastDate as string,
         tags: body.tags as string,
         extra: body.extra as string,
+      });
+      return NextResponse.json(result);
+    }
+
+    if (action === "update-song-live-call-v2") {
+      const result = await updateSongLiveCallV2({
+        videoId: body.videoId as string,
+        start: body.start as number,
+        matchTitle: body.matchTitle as string | undefined,
+        matchArtist: body.matchArtist as string | undefined,
+        matchAlbum: body.matchAlbum as string | undefined,
+        liveCallV2: body.liveCallV2 as string,
       });
       return NextResponse.json(result);
     }
