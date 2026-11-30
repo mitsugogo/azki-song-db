@@ -257,6 +257,42 @@ describe("buildViewMilestoneItems", () => {
 
     expect(items).toEqual([]);
   });
+
+  it("AZKiが歌唱していない動画の節目はactivityにしない", () => {
+    const items = buildViewMilestoneItems(
+      [{ ...createSong(600000), sing: "Other", sings: ["Other"] }],
+      {
+        "video-1": [
+          createStat("2026-01-01T00:00:00.000Z", 490000),
+          createStat("2026-01-02T00:00:00.000Z", 600000),
+        ],
+      },
+    );
+
+    expect(items).toEqual([]);
+  });
+
+  it("同じ動画にAZKi歌唱曲があればその曲で節目をactivityにする", () => {
+    const items = buildViewMilestoneItems(
+      [
+        {
+          ...createSong(600000),
+          title: "Other Song",
+          sing: "Other",
+          sings: ["Other"],
+        },
+        { ...createSong(500000), title: "AZKi Song" },
+      ],
+      {
+        "video-1": [
+          createStat("2026-01-01T00:00:00.000Z", 490000),
+          createStat("2026-01-02T00:00:00.000Z", 600000),
+        ],
+      },
+    );
+
+    expect(items.map((item) => item.song.title)).toEqual(["AZKi Song"]);
+  });
 });
 
 describe("filterActivityTimelineItems", () => {

@@ -20,6 +20,7 @@ import type { AnniversaryItem } from "../types/anniversaryItem";
 import { getActivityJstDateKey } from "../lib/activityCalendar";
 import { createFirstSongsByVideoId } from "../lib/songVideoIndex";
 import { buildViewMilestoneAchievements } from "../lib/viewMilestones";
+import { isSungByAzki } from "../search/utils/azkiOnly";
 
 export type ActivityTimelineKind =
   | "song_update"
@@ -323,7 +324,7 @@ export function buildViewMilestoneItems(
   const songsByVideoId = new Map<string, Song>();
 
   songs.forEach((song) => {
-    if (!song.video_id) {
+    if (!song.video_id || !isSungByAzki(song)) {
       return;
     }
 
