@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.52.0](https://github.com/mitsugogo/azki-song-db/compare/v2.51.2...v2.52.0) (2026-11-30)
+
+### Features
+
+* **timeline:** ルートγの終了日をDepartureの開催日(2025-11-19)に変更 ([7300acc](https://github.com/mitsugogo/azki-song-db/commit/7300acc62d881ea6754e72f66f80f17feef4d3bc))
+* **watch:** ライブコールv2（リアルタイム歌詞形式のコール表示）を追加 ([89f132e](https://github.com/mitsugogo/azki-song-db/commit/89f132ebff9545fc8d07ea6a22ed8982349ca78a))
+
+### Bug Fixes
+
+* **live-call-v2:** v1→v2 変換のルールを実データに合わせて改善 ([dcd77a8](https://github.com/mitsugogo/azki-song-db/commit/dcd77a8cc31f7c1a223e03b12c4aa5cc5d88ea98))
+* **live-call-v2:** コールが詰まっているときに中央の行が行ったり来たりする問題を修正 ([cc1a92b](https://github.com/mitsugogo/azki-song-db/commit/cc1a92b88fe5036a27dc219304a46bfb8dd09cb3))
+
 ## [2.51.2](https://github.com/mitsugogo/azki-song-db/compare/v2.51.1...v2.51.2) (2026-11-23)
 
 ### Bug Fixes
