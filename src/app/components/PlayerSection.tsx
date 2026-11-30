@@ -441,22 +441,6 @@ export default function PlayerSection({
         />
       )}
 
-      {!isCompactTabletop && (
-        <div
-          className={`${
-            layoutMode === "landscape-columns" ? "block md:hidden" : "block"
-          } mx-2 mt-2`}
-        >
-          <SongModeControls
-            onSurprise={() => playRandomSong?.(songs)}
-            onSelectSongMode={(mode) => setSearchTerm?.(mode)}
-            currentSongMode={currentSongMode}
-            onPlaylist={() => setShowPlaylistSelector?.(true)}
-            variant="mobile"
-          />
-        </div>
-      )}
-
       {liveCallV2Lines ? (
         <LiveCallV2Display
           lines={liveCallV2Lines}
@@ -519,6 +503,22 @@ export default function PlayerSection({
           seekTo={(seconds) => playerControls?.seekTo(seconds)}
           onPreviewChange={setLiveCallV2Preview}
         />
+      )}
+
+      {!isCompactTabletop && (
+        <div
+          className={`${
+            layoutMode === "landscape-columns" ? "block md:hidden" : "block"
+          } mx-2 mt-2`}
+        >
+          <SongModeControls
+            onSurprise={() => playRandomSong?.(songs)}
+            onSelectSongMode={(mode) => setSearchTerm?.(mode)}
+            currentSongMode={currentSongMode}
+            onPlaylist={() => setShowPlaylistSelector?.(true)}
+            variant="mobile"
+          />
+        </div>
       )}
 
       {showNowPlayingInfo && (
