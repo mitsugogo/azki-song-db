@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Song } from "../../types/song";
-import { getArtTrackVideoIdsHiddenFromHomeViewMilestones } from "../viewMilestoneDisplay";
+import {
+  getArtTrackVideoIdsHiddenFromHomeViewMilestones,
+  getAzkiSungVideoIds,
+} from "../viewMilestoneDisplay";
 
 const createSong = (
   videoId: string,
@@ -45,5 +48,19 @@ describe("TOPの再生数達成表示", () => {
     ]);
 
     expect(hiddenVideoIds).toEqual(new Set(["art-track"]));
+  });
+
+  it("AZKiが歌唱している曲を含む動画だけを対象にする", () => {
+    const videoIds = getAzkiSungVideoIds([
+      createSong("azki-video", ["カバー曲MV"]),
+      { ...createSong("other-video", ["カバー曲MV"]), sings: ["Other"] },
+      {
+        ...createSong("mixed-video", ["カバー曲MV"]),
+        sings: ["Other"],
+      },
+      createSong("mixed-video", ["カバー曲MV"], "Another Song"),
+    ]);
+
+    expect(videoIds).toEqual(new Set(["azki-video", "mixed-video"]));
   });
 });
