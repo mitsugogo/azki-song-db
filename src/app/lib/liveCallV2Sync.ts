@@ -66,6 +66,12 @@ export const serializeLiveCallV2Entries = (
   return out.join("\n");
 };
 
+/** 補足（声を出さない指示）とみなす語 */
+const LIVE_CALL_V1_NOTE_RE = /クラップ|拍手|手拍子|※|注意|コールな/;
+
+/** v1 の変換で、前のコールの終了からこれ以上空いたら消去行を入れる（秒） */
+const LIVE_CALL_V1_GAP_SECONDS = 4;
+
 /** v1（`H:MM:SS - H:MM:SS テキスト`）を v2 に変換する。空行でかたまりを区切る */
 export const convertLiveCallV1ToV2 = (
   v1: string | null | undefined,
@@ -95,23 +101,35 @@ export const convertLiveCallV1ToV2 = (
       continue;
     }
     const start = toSec(match[1]);
-    const end = toSec(match[2]);
+    // 開始と終了が同じ行は、1秒は表示する
+    const end = Math.max(toSec(match[2]), start + 1);
+    // 空行がなくても、前のコールから間が空いていれば一度消す
+    if (groupEnd !== null && start - groupEnd > LIVE_CALL_V1_GAP_SECONDS) {
+      closeGroup();
+    }
     const text = match[3].trim().replace(/\\n/g, "\n");
-    // 全体が（…）のものは補足（クラップなど）として扱う
-    const isNote = /^（[^（）]*）$/.test(text);
-    // 同じ時刻・同じ内容の重複行は1つにまとめる
-    const isDuplicate = entries.some(
-      (entry) =>
-        entry.kind === "line" &&
-        entry.time === start &&
-        entry.segments.map((segment) => segment.text).join("") === text,
-    );
-    if (isDuplicate) continue;
-    const segments: LiveCallV2Segment[] = isNote
-      ? [{ type: "text", text }]
-      : [{ type: "call", text, start }];
-    entries.push({ kind: "line", time: start, segments });
+    // 全体が（…）で、クラップや注意書きなど「声を出さない」内容は補足として扱う。
+    // （Brighten up your star!）のように、かっこ書きでも叫ぶものはコールのまま
+    const isNote =
+      /^[（(][^（）()]*[）)]$/.test(text) && LIVE_CALL_V1_NOTE_RE.test(text);
+    const segment: LiveCallV2Segment = isNote
+      ? { type: "text", text }
+      : { type: "call", text, start };
     groupEnd = Math.max(groupEnd ?? end, end);
+
+    const sameTimeLine = entries.find(
+      (entry): entry is Extract<LiveCallV2Entry, { kind: "line" }> =>
+        entry.kind === "line" && entry.time === start,
+    );
+    if (sameTimeLine) {
+      // 同じ時刻・同じ内容の重複行は1つにまとめ、内容が違えば同じ行に並べる
+      const isDuplicate = sameTimeLine.segments.some(
+        (item) => item.text === text,
+      );
+      if (!isDuplicate) sameTimeLine.segments.push(segment);
+      continue;
+    }
+    entries.push({ kind: "line", time: start, segments: [segment] });
   }
   closeGroup();
   return serializeLiveCallV2Entries(
