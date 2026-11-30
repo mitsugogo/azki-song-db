@@ -17,6 +17,7 @@ import { StatisticsItem } from "../types/statisticsItem";
 import { getTabsConfig } from "./tabsConfig";
 import { pageClasses } from "../theme";
 import { usePageNavigationViewport } from "../components/PageNavigationLayoutContext";
+import { getAzkiSungVideoIds } from "../home/viewMilestoneDisplay";
 
 export default function StatisticsPage() {
   const viewportRef = usePageNavigationViewport();
@@ -76,6 +77,17 @@ export default function StatisticsPage() {
       ),
     };
   }, [statistics, viewStatisticsByVideoId]);
+
+  const azkiSungVideoIds = useMemo(() => getAzkiSungVideoIds(songs), [songs]);
+
+  // 再生数の達成/達成見込みハイライトは AZKi が歌唱している動画だけに絞る。
+  // 一覧表のラベルはそのまま残すため、概要に渡す項目だけを加工する。
+  const getOverviewItems = (items: StatisticsItem[]) =>
+    items.map((item) =>
+      item.viewMilestone && !azkiSungVideoIds.has(item.statVideoId ?? "")
+        ? { ...item, viewMilestone: null }
+        : item,
+    );
 
   const handleVideoClick = (videoId: string) => {
     setSelectedVideoId((prev) => (prev === videoId ? null : videoId));
@@ -296,9 +308,15 @@ export default function StatisticsPage() {
           >
             <SongCountOverview
               items={
-                statisticsWithMilestones[
-                  activeTabConfig.dataKey
-                ] as StatisticsItem[]
+                milestoneOverviewTabs.has(activeTabConfig.dataKey)
+                  ? getOverviewItems(
+                      statisticsWithMilestones[
+                        activeTabConfig.dataKey
+                      ] as StatisticsItem[],
+                    )
+                  : (statisticsWithMilestones[
+                      activeTabConfig.dataKey
+                    ] as StatisticsItem[])
               }
               {...getOverviewLabels(activeTabConfig.dataKey)}
               showMilestoneHighlights={milestoneOverviewTabs.has(
