@@ -368,13 +368,6 @@ export default function LiveCallV2SyncPanel({
             }
             label="コールを消すタイミングもタップする（一覧の「（コールを消す）」行）"
           />
-          <p className="text-muted-foreground">
-            記録モード中は Space でタップ、Backspace で1つ戻します。
-            動画の上をクリックするとキーが動画側に取られるので、このパネルをクリックしてから押してください。
-            行をクリックすると、その{SEEK_PREROLL_SECONDS}
-            秒前から再生して、そこから記録し直せます。調整中の内容は上のコール表示にすぐ反映されます。
-          </p>
-
           <ol
             ref={listRef}
             className="max-h-60 overflow-y-auto rounded bg-light-gray-100 dark:bg-gray-800"
