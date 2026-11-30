@@ -52,6 +52,7 @@ export interface Song {
   milestones: string[];
   extra?: string;
   live_call?: string;
+  live_call_v2?: string;
   live_note?: string;
   view_count?: number;
 }
