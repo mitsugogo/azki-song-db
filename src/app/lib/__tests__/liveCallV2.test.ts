@@ -190,6 +190,33 @@ describe("getLiveCallV2View", () => {
     });
   });
 
+  it("コールが詰まっていても、前の行を飛ばして次の行を中央に出さない", () => {
+    // 報告のあった ω猫 の 11〜14
+    const close = parseLiveCallV2(
+      [
+        "[00:51.92]{にゃん！}",
+        "[00:54.38]{にゃん！}",
+        "[00:55.23]{（にゃん！）にゃん！}",
+        "[00:59.21]{にゃんにゃん！}",
+        "[01:00.00]",
+      ].join("\n"),
+    )!;
+    const focusOverTime: number[] = [];
+    for (let time = 52.4; time < 56; time += 0.05) {
+      focusOverTime.push(getLiveCallV2View(close, time).focusIndex);
+    }
+    // 中央の行は前に戻らない
+    focusOverTime.forEach((focus, index) => {
+      if (index > 0)
+        expect(focus).toBeGreaterThanOrEqual(focusOverTime[index - 1]);
+    });
+    // 12 のコール（54.38）までは 12 が中央
+    expect(getLiveCallV2View(close, 53.5).focusIndex).toBe(1);
+    expect(getLiveCallV2View(close, 54.4).focusIndex).toBe(1);
+    // 13 のコール（55.23）より前に 13 が中央へ来る
+    expect(getLiveCallV2View(close, 55.0).focusIndex).toBe(2);
+  });
+
   it("<...> が行の時刻より十分後なら、行の時刻から中央に出す", () => {
     const delayed = parseLiveCallV2("[00:10.00]<00:15.00>{A}\n[00:16.00]")!;
     expect(getLiveCallV2View(delayed, 9.9).focusIndex).toBe(-1);

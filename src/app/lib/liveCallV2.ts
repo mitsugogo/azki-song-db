@@ -222,34 +222,45 @@ export const getLiveCallV2View = (
       break;
     }
   }
-  // カウントダウンが始まった行は、前の行が表示中でも中央に出す
+  // 中央に出すのは「まだ言い終わっていない行」のうち先頭の行。
+  // 後ろの行のカウントダウンが先に始まっても、前の行を飛ばして中央に出さない
+  // （行が詰まっているときに表示が行ったり来たりしないように）。
+  const pendingIndex = lines.findIndex(
+    (line, index) =>
+      time < Math.min(getLiveCallV2HoldUntil(lines, index), line.end),
+  );
   let focusIndex = -1;
-  for (let i = lines.length - 1; i >= 0; i -= 1) {
-    const line = lines[i];
+  if (pendingIndex >= 0) {
+    const pending = lines[pendingIndex];
     const showFrom = Math.min(
-      line.time,
-      getLiveCallV2FirstCallStart(line) - leadSeconds,
+      pending.time,
+      getLiveCallV2FirstCallStart(pending) - leadSeconds,
     );
-    if (showFrom <= time && time < line.end) {
-      focusIndex = i;
-      break;
-    }
+    if (time >= showFrom) focusIndex = pendingIndex;
   }
-
-  // 前の行のコールを言っている間（コール開始から一定秒数）は、前の行を中央に残す。
-  // 次の行のカウントダウンは下の段で進む。
-  while (focusIndex > 0) {
-    const focusLine = lines[focusIndex];
-    const previous = lines[focusIndex - 1];
-    if (time >= focusLine.time) break;
-    if (!isLiveCallV2Continuous(previous, focusLine)) break;
-    if (time < previous.time) break;
-    const holdUntil =
-      getLiveCallV2LastCallStart(previous) + LIVE_CALL_V2_HOLD_SECONDS;
-    if (time >= holdUntil) break;
-    focusIndex -= 1;
-  }
+  // 先頭の未完了行がまだ出番前なら、言い終えた行を消えるまで中央に残す
+  if (focusIndex < 0) focusIndex = activeIndex;
   return { activeIndex, focusIndex };
+};
+
+/**
+ * 行を「言っている間」として中央に残す期限。
+ * 最後のコールから LIVE_CALL_V2_HOLD_SECONDS 秒だが、次の行のコールが近いときは
+ * 2つのコールの中間までに縮めて、次の行がコールより前に中央へ来るようにする。
+ */
+export const getLiveCallV2HoldUntil = (
+  lines: LiveCallV2Line[],
+  index: number,
+): number => {
+  const lastCallStart = getLiveCallV2LastCallStart(lines[index]);
+  const hold = lastCallStart + LIVE_CALL_V2_HOLD_SECONDS;
+  const next = lines[index + 1];
+  if (!next) return hold;
+  const nextCallStart = getLiveCallV2FirstCallStart(next);
+  return Math.min(
+    hold,
+    Math.max(lastCallStart, (lastCallStart + nextCallStart) / 2),
+  );
 };
 
 /**
