@@ -61,6 +61,17 @@ export const HomeTimelineSection = memo(function HomeTimelineSection({
     () => getTodayTimelineMilestones(songs, milestones),
     [milestones, songs],
   );
+  const isTodayMilestonesLoading = isSongsLoading || isMilestonesLoading;
+  const shouldShowTodayMilestones =
+    isTodayMilestonesLoading || todayMilestones.length > 0;
+
+  if (
+    !isAnniversariesLoading &&
+    featuredAnniversaries.length === 0 &&
+    !shouldShowTodayMilestones
+  ) {
+    return null;
+  }
 
   return (
     <div className="mt-16 space-y-6">
@@ -166,9 +177,7 @@ export const HomeTimelineSection = memo(function HomeTimelineSection({
             </div>
           </section>
 
-          {isSongsLoading ||
-          isMilestonesLoading ||
-          todayMilestones.length > 0 ? (
+          {shouldShowTodayMilestones ? (
             <section className="rounded-xl border border-white/70 bg-white/85 p-5 shadow-[0_16px_45px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-gray-900/75 dark:shadow-[0_18px_52px_rgba(0,0,0,0.35)]">
               <div className="flex items-start justify-between gap-3">
                 <h2 className="mt-1 text-xl font-bold text-gray-900 dark:text-white">
@@ -184,7 +193,7 @@ export const HomeTimelineSection = memo(function HomeTimelineSection({
               </div>
 
               <div className="mt-4 space-y-3">
-                {isSongsLoading || isMilestonesLoading ? (
+                {isTodayMilestonesLoading ? (
                   <div
                     className="rounded-xl border border-primary/10 bg-primary/5 p-3 dark:border-white/10 dark:bg-white/5"
                     aria-hidden="true"
