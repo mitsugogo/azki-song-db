@@ -81,7 +81,7 @@ export async function GET(request: Request) {
       "歌枠2025!A:M",
       "歌枠2026!A:M",
       "記念ライブ系!A:R",
-      "オリ曲!A:V",
+      "オリ曲!A:Z",
       "カバー!A:U",
       "ゲスト・fesなど!A:M",
       "特殊!A:R",
@@ -160,6 +160,10 @@ export async function GET(request: Request) {
       { key: "composer", aliases: ["作曲", "composer"] },
       { key: "arranger", aliases: ["編曲", "arranger"] },
       { key: "live_call", aliases: ["ライブコール", "live_call"] },
+      {
+        key: "live_call_v2",
+        aliases: ["ライブコールv2", "live_call_v2"],
+      },
       { key: "live_note", aliases: ["ライブノート", "live_note"] },
       { key: "view_count", aliases: ["再生数", "view_count"] },
     ] as const;
@@ -473,6 +477,7 @@ export async function GET(request: Request) {
             .map((t) => t.trim())
             .filter(Boolean),
           live_call: getStr("live_call"),
+          live_call_v2: getStr("live_call_v2"),
           live_note: getStr("live_note"),
           view_count: getNum("view_count"),
         } as Song);

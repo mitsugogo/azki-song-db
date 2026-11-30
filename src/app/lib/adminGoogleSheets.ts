@@ -3,6 +3,7 @@ import {
   getSheetsServiceAccountClient,
   GOOGLE_SHEETS_WRITE_SCOPE,
 } from "./googleSheets";
+import { parseLiveCallV2 } from "./liveCallV2";
 
 const CHANNELS_SHEET_NAME = "channels";
 const MINIMUM_APPEND_COLUMNS = 26;
@@ -15,6 +16,15 @@ type CellData = sheets_v4.Schema$CellData;
 type RowData = sheets_v4.Schema$RowData;
 
 type ColumnMap = Record<string, number>;
+
+export type SongLiveCallV2Update = {
+  videoId: string;
+  start: number;
+  matchTitle?: string;
+  matchArtist?: string;
+  matchAlbum?: string;
+  liveCallV2: string;
+};
 
 export type UpsertChannelInput = {
   channelId: string;
@@ -295,6 +305,7 @@ const metadataColumns = (headers: string[]): ColumnMap => ({
   broadcastDate: findColumn(headers, ["配信日", "date", "broadcast_at"]),
   tags: findColumn(headers, ["タグ", "tags", "tags（カンマ区切り）"]),
   extra: findColumn(headers, ["備考", "extra", "note"]),
+  liveCallV2: findColumn(headers, ["ライブコールv2", "live_call_v2"]),
 });
 
 const extractYouTubeVideoId = (videoUri: string) => {
@@ -516,6 +527,45 @@ export async function updateSongMetadata(input: SongMetadataUpdate) {
     sheets,
     sheetName,
     updates: linkUpdates,
+  });
+
+  return { sheetName, rowNumber, videoId, start: Math.round(start) };
+}
+
+/**
+ * 楽曲行の「ライブコールv2」セルを更新する
+ */
+export async function updateSongLiveCallV2(input: SongLiveCallV2Update) {
+  const videoId = assertText(input.videoId, "videoId", 200);
+  const start = Number(input.start);
+  if (!videoId || !Number.isFinite(start) || start < 0) {
+    throw new Error("videoId と start が不正です");
+  }
+  const liveCallV2 = assertText(input.liveCallV2, "liveCallV2", 20_000);
+  if (liveCallV2.trim() && !parseLiveCallV2(liveCallV2)) {
+    throw new Error("ライブコールv2 の書式を読み取れません");
+  }
+
+  const { spreadsheetId, sheets, sheetList } = await readSpreadsheet();
+  const match = findSongRow(sheetList, videoId, Math.round(start), {
+    title: input.matchTitle,
+    artist: input.matchArtist,
+    album: input.matchAlbum,
+  });
+  if (!match) throw new Error("対象の楽曲行が見つかりません");
+
+  const { sheetName, columns, rowNumber } = match;
+  if (columns.liveCallV2 < 0) {
+    throw new Error(`${sheetName}シートに「ライブコールv2」列がありません`);
+  }
+
+  await writeRawCellsForSheet({
+    spreadsheetId,
+    sheets,
+    sheetName,
+    updates: [
+      { rowNumber, columnIndex: columns.liveCallV2, value: liveCallV2 },
+    ],
   });
 
   return { sheetName, rowNumber, videoId, start: Math.round(start) };

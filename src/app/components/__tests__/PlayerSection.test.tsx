@@ -6,8 +6,15 @@ import { MantineProvider } from "@mantine/core";
 import type { Song } from "../../types/song";
 import type { YouTubeApiVideoResult } from "../../types/api/yt/video";
 
-const { sharedPlayerSourceRef } = vi.hoisted(() => ({
+const { sharedPlayerSourceRef, adminModeRef } = vi.hoisted(() => ({
   sharedPlayerSourceRef: { current: null as any },
+  adminModeRef: {
+    current: { isAdmin: false, enabled: false, setEnabled: () => {} },
+  },
+}));
+
+vi.mock("../../context/AdminModeContext", () => ({
+  useAdminMode: () => adminModeRef.current,
 }));
 
 // Polyfill matchMedia for Mantine internals in the test environment
@@ -37,7 +44,12 @@ vi.mock("overlayscrollbars-react", () => ({
 // Mock motion/react to simplify animations
 vi.mock("motion/react", () => ({
   AnimatePresence: ({ children }: any) => <>{children}</>,
-  motion: { p: (props: any) => <p {...props} /> },
+  motion: {
+    p: (props: any) => <p {...props} />,
+    div: ({ initial, animate, exit, transition, ...props }: any) => (
+      <div {...props} />
+    ),
+  },
 }));
 
 // We'll control the hook's return value per-test by reassigning this variable
@@ -132,6 +144,11 @@ const baseSong: Song = {
 describe("PlayerSection", () => {
   beforeEach(() => {
     sharedPlayerSourceRef.current = null;
+    adminModeRef.current = {
+      isAdmin: false,
+      enabled: false,
+      setEnabled: () => {},
+    };
     mockControlBar = {
       ...mockControlBar,
       songsInVideo: [],
@@ -558,5 +575,228 @@ describe("PlayerSection", () => {
     expect(container.querySelector("p.truncate")?.textContent).toContain(
       "onlyone",
     );
+  });
+
+  it("ライブコールv2があればv1の代わりにv2表示を出す", () => {
+    const songWithV2: Song = {
+      ...baseSong,
+      live_call: "0:00:10 - 0:00:12 v1コール",
+      live_call_v2:
+        "[00:10.00]{でっかい！}\n[00:12.00]\n[00:20.00]<00:21.00>{WOW WOW～}\n[00:22.00]",
+    };
+    mockControlBar.songsInVideo = [songWithV2];
+
+    const {
+      getByTestId,
+      getAllByTestId,
+      queryByText,
+      queryByTestId,
+      container,
+    } = renderWithWrapper(
+      <PlayerSection
+        currentSong={songWithV2}
+        previousSong={null}
+        nextSong={null}
+        allSongs={[songWithV2]}
+        songs={[songWithV2]}
+        searchTerm=""
+        isPlaying={false}
+        playerKey={3}
+        hideFutureSongs={false}
+        timedLiveCallText={"v1コール"}
+        playerControls={{
+          isReady: true,
+          play: () => {},
+          pause: () => {},
+          seekTo: () => {},
+          setVolume: () => {},
+          mute: () => {},
+          unMute: () => {},
+          currentTime: 10.5,
+          volume: 100,
+          duration: 300,
+        }}
+        handlePlayerOnReady={() => {}}
+        handleStateChange={() => {}}
+        changeCurrentSong={() => {}}
+        playRandomSong={() => {}}
+        setSongsToCurrentVideo={() => {}}
+        setSongs={() => {}}
+        searchSongs={() => []}
+        setOpenShareModal={() => {}}
+        setSearchTerm={() => {}}
+        setHideFutureSongs={() => {}}
+        isTheaterMode={false}
+        onToggleTheaterMode={() => {}}
+      />,
+    );
+
+    expect(getByTestId("live-call-v2")).toBeTruthy();
+    expect(container.querySelector("p.truncate")).toBeNull();
+    expect(queryByText("v1コール")).toBeNull();
+
+    const focusLine = getByTestId("live-call-v2-line-focus");
+    expect(focusLine.textContent).toContain("でっかい！");
+    const calls = getAllByTestId("live-call-v2-call");
+    expect(calls[0].getAttribute("data-state")).toBe("on");
+    // 消去行を挟む次のコールは先に表示しない
+    expect(queryByTestId("live-call-v2-line-next")).toBeNull();
+  });
+
+  it("ライブコールv2が解析できなければv1表示のまま", () => {
+    const songWithBrokenV2: Song = {
+      ...baseSong,
+      live_call: "0:00:10 - 0:00:12 v1コール",
+      live_call_v2: "タイムスタンプなし",
+    };
+    mockControlBar.songsInVideo = [songWithBrokenV2];
+
+    const { queryByTestId, container } = renderWithWrapper(
+      <PlayerSection
+        currentSong={songWithBrokenV2}
+        previousSong={null}
+        nextSong={null}
+        allSongs={[songWithBrokenV2]}
+        songs={[songWithBrokenV2]}
+        searchTerm=""
+        isPlaying={false}
+        playerKey={3}
+        hideFutureSongs={false}
+        timedLiveCallText={"v1コール"}
+        handlePlayerOnReady={() => {}}
+        handleStateChange={() => {}}
+        changeCurrentSong={() => {}}
+        playRandomSong={() => {}}
+        setSongsToCurrentVideo={() => {}}
+        setSongs={() => {}}
+        searchSongs={() => []}
+        setOpenShareModal={() => {}}
+        setSearchTerm={() => {}}
+        setHideFutureSongs={() => {}}
+        isTheaterMode={false}
+        onToggleTheaterMode={() => {}}
+      />,
+    );
+
+    expect(queryByTestId("live-call-v2")).toBeNull();
+    expect(container.querySelector("p.truncate")?.textContent).toContain(
+      "v1コール",
+    );
+  });
+
+  it("コールのない行にも、行の時刻に向けたカウントダウンバーを出す", () => {
+    const songWithNote: Song = {
+      ...baseSong,
+      live_call_v2: "[00:10.00]（リズムに乗ってクラップ）\n[00:20.00]",
+    };
+    mockControlBar.songsInVideo = [songWithNote];
+
+    const { getByTestId } = renderWithWrapper(
+      <PlayerSection
+        currentSong={songWithNote}
+        previousSong={null}
+        nextSong={null}
+        allSongs={[songWithNote]}
+        songs={[songWithNote]}
+        searchTerm=""
+        isPlaying={false}
+        playerKey={3}
+        hideFutureSongs={false}
+        timedLiveCallText={null as any}
+        playerControls={{
+          isReady: true,
+          play: () => {},
+          pause: () => {},
+          seekTo: () => {},
+          setVolume: () => {},
+          mute: () => {},
+          unMute: () => {},
+          currentTime: 9,
+          volume: 100,
+          duration: 300,
+        }}
+        handlePlayerOnReady={() => {}}
+        handleStateChange={() => {}}
+        changeCurrentSong={() => {}}
+        playRandomSong={() => {}}
+        setSongsToCurrentVideo={() => {}}
+        setSongs={() => {}}
+        searchSongs={() => []}
+        setOpenShareModal={() => {}}
+        setSearchTerm={() => {}}
+        setHideFutureSongs={() => {}}
+        isTheaterMode={false}
+        onToggleTheaterMode={() => {}}
+      />,
+    );
+
+    const note = getByTestId("live-call-v2-note");
+    expect(note.textContent).toContain("（リズムに乗ってクラップ）");
+    const bar = note.querySelector(
+      '[data-testid="live-call-v2-countdown"]',
+    ) as HTMLElement;
+    expect(bar.style.width).toBe("50%");
+  });
+
+  describe("コールv2 タイミング調整パネル", () => {
+    const songWithCall: Song = {
+      ...baseSong,
+      live_call: "0:00:10 - 0:00:12 コール",
+    };
+
+    const renderSection = () => {
+      mockControlBar.songsInVideo = [songWithCall];
+      return renderWithWrapper(
+        <PlayerSection
+          currentSong={songWithCall}
+          previousSong={null}
+          nextSong={null}
+          allSongs={[songWithCall]}
+          songs={[songWithCall]}
+          searchTerm=""
+          isPlaying={false}
+          playerKey={3}
+          hideFutureSongs={false}
+          timedLiveCallText={null as any}
+          handlePlayerOnReady={() => {}}
+          handleStateChange={() => {}}
+          changeCurrentSong={() => {}}
+          playRandomSong={() => {}}
+          setSongsToCurrentVideo={() => {}}
+          setSongs={() => {}}
+          searchSongs={() => []}
+          setOpenShareModal={() => {}}
+          setSearchTerm={() => {}}
+          setHideFutureSongs={() => {}}
+          isTheaterMode={false}
+          onToggleTheaterMode={() => {}}
+        />,
+      );
+    };
+
+    it("ログインしていなければ表示しない", () => {
+      const { queryByTestId } = renderSection();
+      expect(queryByTestId("live-call-v2-sync-panel")).toBeNull();
+    });
+
+    it("管理者でも「管理機能を有効」がオフなら表示しない", () => {
+      adminModeRef.current = {
+        isAdmin: true,
+        enabled: false,
+        setEnabled: () => {},
+      };
+      const { queryByTestId } = renderSection();
+      expect(queryByTestId("live-call-v2-sync-panel")).toBeNull();
+    });
+
+    it("管理者で「管理機能を有効」がオンのときだけ表示する", () => {
+      adminModeRef.current = {
+        isAdmin: true,
+        enabled: true,
+        setEnabled: () => {},
+      };
+      const { getByTestId } = renderSection();
+      expect(getByTestId("live-call-v2-sync-panel")).toBeTruthy();
+    });
   });
 });
