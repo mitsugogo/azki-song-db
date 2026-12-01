@@ -52,8 +52,44 @@ https://docs.google.com/spreadsheets/d/1ktXlGFx0xZaCjUxuSRaM6SqIX4_mz8Cm8GpzwqSa
 1. リポジトリをクローン: `git clone`
 2. 依存関係をインストール: `pnpm install`
 3. `.env.example` を `.env.local` にコピーし、必要な環境変数を設定
-4. 開発サーバーを起動: `pnpm dev`
-5. ブラウザで `http://localhost:3000` を開く
+4. ローカル DB を起動してマイグレーションを適用（[ローカル DB](#ローカル-db) を参照）
+5. 開発サーバーを起動: `pnpm dev`
+6. ブラウザで `http://localhost:3000` を開く
+
+### ローカル DB
+
+ユーザーデータ（ライブラリ、プレイリスト、聖地マップの訪問記録、「究極の9曲」のお題など）は Prisma 経由で TiDB に保存します。ローカル開発では本番の DB に接続せず、Docker で起動したシングルノードの TiDB を使います。手順は Windows と macOS（Apple Silicon を含む）の Docker Desktop で共通です。
+
+1. TiDB（`compose.yaml`）を起動し、利用できる状態になるまで待ちます。
+
+   ```bash
+   pnpm db:up
+   ```
+
+2. データベースを作成し、マイグレーションを適用します。
+
+   ```bash
+   pnpm db:migrate
+   ```
+
+   `scripts/local-db.mjs` が `mysql://root@127.0.0.1:4000/azki_song_db` に接続します。`.env*` の `DATABASE_URL` は使わないため、本番の DB には接続しません。先に `prisma/local/bootstrap.sql` で `prisma/migrations` より前からあるテーブルを作り、そのあと `prisma migrate deploy` を実行します。新しいマイグレーションを取り込んだときも、このコマンドを再実行してください。
+
+3. `.env.development.local` に次の行を追加して、アプリの接続先をローカル DB にします。
+
+   ```bash
+   DATABASE_URL=mysql://root@127.0.0.1:4000/azki_song_db
+   ```
+
+   `pnpm dev` では `.env.development.local` が `.env.local` より優先されるため、`.env.local` のほかの値はそのままで構いません。Prisma CLI（`prisma.config.ts`）も同じ順序で読み込みます（シェルの環境変数 > `.env.development.local` > `.env.local` > `.env`）。
+
+4. `pnpm dev` で開発サーバーを起動します。
+
+補足:
+
+- ホスト側のポートを変える場合は、`pnpm db:up` と `pnpm db:migrate` の両方で、シェルの環境変数 `LOCAL_DB_PORT`（例: `5000`）を設定してください。`DATABASE_URL` のポートも合わせて変更します。PowerShell では `$env:LOCAL_DB_PORT="5000"`、macOS（zsh/bash）では `export LOCAL_DB_PORT=5000` です。
+- `localhost`、`127.0.0.1`、`::1` への接続では TLS を使いません。それ以外のホストへの接続では TLS が必須です。
+- `pnpm db:down` で停止します。データは Docker ボリューム `tidb-data` に残ります。初期化する場合は `docker compose down -v` のあと、もう一度 `pnpm db:migrate` を実行してください。
+- `.env.development.local` がある状態では、`node_modules/.bin/prisma migrate deploy` などの Prisma CLI もローカル DB に接続します。別の DB に対して実行する場合は、そのコマンドのシェルで `DATABASE_URL` を設定してください。
 
 ## テスト
 
@@ -88,6 +124,7 @@ pnpm test:e2e:headed
 | `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | Google Sheets のデータ取得に使うサービスアカウント秘密鍵 |
 | `NEXT_PUBLIC_BASE_URL` | 共有URLや内部URL生成に使う公開ベース URL |
 | `PUBLIC_BASE_URL` | サーバー側URL生成に使うフォールバックのベース URL |
+| `DATABASE_URL` | ユーザーデータを保存する DB（TiDB）の MySQL 形式の接続 URL。開発時は [ローカル DB](#ローカル-db) を使う |
 
 `.env.local` にこれらを設定してください。
 

@@ -1,5 +1,6 @@
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { buildMariaDbConnectionOptions } from "./prismaConnection";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -18,15 +19,7 @@ export const getPrisma = () => {
   if (!databaseUrl) {
     throw new Error("DATABASE_URL must be set to initialize PrismaClient");
   }
-  const url = new URL(databaseUrl);
-  const adapter = new PrismaMariaDb({
-    host: url.hostname,
-    port: url.port ? Number(url.port) : 3306,
-    user: url.username,
-    password: decodeURIComponent(url.password),
-    database: url.pathname.replace(/^\//, ""),
-    ssl: { minVersion: "TLSv1.2", rejectUnauthorized: true },
-  });
+  const adapter = new PrismaMariaDb(buildMariaDbConnectionOptions(databaseUrl));
   const client = new PrismaClient({
     adapter,
     log:
