@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.52.1](https://github.com/mitsugogo/azki-song-db/compare/v2.52.0...v2.52.1) (2026-12-01)
+
+### Bug Fixes
+
+* **activity:** 再生数お祝いをAZKi歌唱曲を含む動画に限定 ([d8f5e18](https://github.com/mitsugogo/azki-song-db/commit/d8f5e185af189562855526723518ea274abc72d7))
+* **activity:** 配信アーカイブのバッジ表記を「配信アーカイブ」に変更 ([18229a5](https://github.com/mitsugogo/azki-song-db/commit/18229a5f5dbf5e9d91c097a73599d74237c2470e))
+* **home:** 再生数の達成表示をAZKi歌唱曲を含む動画に限定 ([8385c75](https://github.com/mitsugogo/azki-song-db/commit/8385c750c1125f200c83c2604e489552c05cb0dc))
+* **home:** 記念日と今日は何の日が両方空ならエリアごと非表示 ([c5f8c16](https://github.com/mitsugogo/azki-song-db/commit/c5f8c16ef35dc35b50b0b0d025acd04869ad6b45))
+* **live-call-v2:** スマホ表示でコールをモードセレクトパネルより上に表示 ([9470c77](https://github.com/mitsugogo/azki-song-db/commit/9470c77a77a0ddbc85a67066aaeac11c60f93350))
+* **statistics:** 再生数の達成表示をAZKi歌唱曲を含む動画に限定 ([71eacbc](https://github.com/mitsugogo/azki-song-db/commit/71eacbcd15b4d02a75ef9415ced6f6c15ce1ff52))
+
 ## [2.52.0](https://github.com/mitsugogo/azki-song-db/compare/v2.51.2...v2.52.0) (2026-11-30)
 
 ### Features
