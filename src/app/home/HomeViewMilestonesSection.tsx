@@ -12,7 +12,10 @@ import { buildViewMilestoneInfo } from "../lib/viewMilestone";
 import SongCountOverview from "../statistics/SongCountOverview";
 import type { Song } from "../types/song";
 import type { StatisticsItem } from "../types/statisticsItem";
-import { getArtTrackVideoIdsHiddenFromHomeViewMilestones } from "./viewMilestoneDisplay";
+import {
+  getArtTrackVideoIdsHiddenFromHomeViewMilestones,
+  getAzkiSungVideoIds,
+} from "./viewMilestoneDisplay";
 
 type HomeViewMilestonesSectionProps = {
   isSongsLoading: boolean;
@@ -46,17 +49,22 @@ export const HomeViewMilestonesSection = memo(
       () => getArtTrackVideoIdsHiddenFromHomeViewMilestones(songs),
       [songs],
     );
+    const azkiSungVideoIds = useMemo(() => getAzkiSungVideoIds(songs), [songs]);
 
     const milestoneStatistics = useMemo(() => {
       const attachMilestone = (items: StatisticsItem[]) =>
         items
           .filter((item) => !artTrackVideoIdsToHide.has(item.song.video_id))
-          .map((item) => {
-            const statVideoId =
+          .map((item) => ({
+            item,
+            statVideoId:
               item.song?.video_id ||
               item.firstVideo?.video_id ||
               item.lastVideo?.video_id ||
-              "";
+              "",
+          }))
+          .filter(({ statVideoId }) => azkiSungVideoIds.has(statVideoId))
+          .map(({ item, statVideoId }) => {
             const history = viewStatisticsByVideoId[statVideoId] || [];
             const latestHistoryViewCount =
               history[history.length - 1]?.viewCount ?? 0;
@@ -79,7 +87,12 @@ export const HomeViewMilestonesSection = memo(
         ...attachMilestone(statistics.originalSongCountsByReleaseDate),
         ...attachMilestone(statistics.coverSongCountsByReleaseDate),
       ];
-    }, [artTrackVideoIdsToHide, statistics, viewStatisticsByVideoId]);
+    }, [
+      artTrackVideoIdsToHide,
+      azkiSungVideoIds,
+      statistics,
+      viewStatisticsByVideoId,
+    ]);
 
     if (isSongsLoading) {
       return null;
