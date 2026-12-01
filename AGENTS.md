@@ -75,3 +75,4 @@ Start with checks closest to the changed behavior and expand according to the af
 - Preserve the `next dev` generated block at the top of this file without rewriting it; Next.js may regenerate it automatically.
 - Keep commands and paths aligned with `package.json`, configuration files, and existing code. Reference the owning source instead of duplicating changing versions or detailed feature specifications.
 - `CLAUDE.md` imports this file. Keep shared repository maintenance rules here; personal preferences and machine-specific agent settings belong outside this document.
+- Shared agent skills live in `.agents/skills`. `.claude/skills` is a committed relative symlink to it, so edit skills only under `.agents/skills`. On Windows, enable Developer Mode and `git config core.symlinks true` before checkout so the symlink is not checked out as a plain file.
