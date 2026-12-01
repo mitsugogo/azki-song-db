@@ -91,6 +91,26 @@ https://docs.google.com/spreadsheets/d/1ktXlGFx0xZaCjUxuSRaM6SqIX4_mz8Cm8GpzwqSa
 - `pnpm db:down` で停止します。データは Docker ボリューム `tidb-data` に残ります。初期化する場合は `docker compose down -v` のあと、もう一度 `pnpm db:migrate` を実行してください。
 - `.env.development.local` がある状態では、`node_modules/.bin/prisma migrate deploy` などの Prisma CLI もローカル DB に接続します。別の DB に対して実行する場合は、そのコマンドのシェルで `DATABASE_URL` を設定してください。
 
+### 本番のマイグレーション
+
+本番 DB へのマイグレーションは `pnpm db:migrate:prod` で適用します。接続先は `DATABASE_URL_PRD` だけで、`DATABASE_URL` は使わないため、ローカル DB の設定と取り違えません。`DATABASE_URL_PRD` はシェルの環境変数、`.env.local`、`.env` の順に探します。表示するのはホスト名と DB 名だけで、接続文字列は出力しません。
+
+```bash
+# 適用済み・適用待ちのマイグレーションを表示する
+pnpm db:migrate:prod --status
+
+# 状況を表示し、「deploy」と入力すると適用待ちのマイグレーションを適用する
+pnpm db:migrate:prod
+```
+
+GitHub Actions の画面から、**Migrate production database** ワークフロー（`.github/workflows/db-migrate-prod.yml`）を手動で実行することもできます。
+
+- `mode: status` は適用状況を表示します。`prisma migrate status` は適用待ちがあるとエラーで終わるため、その場合は実行結果が失敗になります。
+- `mode: deploy` は確認なしで適用待ちのマイグレーションを適用します。
+- ジョブは `production` Environment を使います。**Settings > Environments** で作成して `DATABASE_URL_PRD` を secret に登録してください。承認者（Required reviewers）の設定や、実行できるブランチの制限もおすすめです。
+
+いまのコードのままでも動く変更（テーブルや列の追加、NULL 許可など）は、そのコードを使うアプリをデプロイする前に適用してください。列の削除や `NOT NULL` の追加は、新しいコードが本番に反映されてから、別のマイグレーションで行います。
+
 ## テスト
 
 このプロジェクトには Vitest（ユニット）と Playwright（E2E）のテストが含まれます。

@@ -96,6 +96,26 @@ Notes:
 - Stop the database with `pnpm db:down`. Data is kept in the `tidb-data` Docker volume. To reset it, run `docker compose down -v` and then `pnpm db:migrate` again.
 - With `.env.development.local` in place, Prisma CLI commands such as `node_modules/.bin/prisma migrate deploy` also target the local database. To run them against another database, set `DATABASE_URL` in the shell for that command.
 
+### Production migrations
+
+Apply migrations to the production database with `pnpm db:migrate:prod`. It connects to `DATABASE_URL_PRD`, never `DATABASE_URL`, so it cannot be confused with the local database. The script looks for `DATABASE_URL_PRD` in the shell environment, then `.env.local`, then `.env`. It prints only the host and database name, never the connection string.
+
+```bash
+# Show which migrations are applied or pending
+pnpm db:migrate:prod --status
+
+# Show the status, then apply pending migrations after you type "deploy"
+pnpm db:migrate:prod
+```
+
+You can also run the **Migrate production database** workflow (`.github/workflows/db-migrate-prod.yml`) manually from the GitHub Actions tab:
+
+- `mode: status` shows the migration status. Because `prisma migrate status` exits with an error when migrations are pending, the run fails in that case.
+- `mode: deploy` applies pending migrations without a prompt.
+- The job uses the `production` environment. Create it under **Settings > Environments**, add a `DATABASE_URL_PRD` secret, and consider adding required reviewers and limiting deployment branches.
+
+Apply migrations that the current code can still run against (new tables or columns, nullable columns) before deploying the code that uses them. Drop columns or add `NOT NULL` constraints in a later migration, after the new code is live.
+
 ## Testing
 
 This project includes Vitest unit/component tests and Playwright end-to-end tests.
