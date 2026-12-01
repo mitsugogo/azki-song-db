@@ -1,0 +1,4 @@
+interface:
+  display_name: "AZKi Shared Player Maintenance"
+  short_description: "Preserve playback across player and route transitions"
+  default_prompt: "Use $maintain-azki-player to investigate, fix, and verify the shared player's state transitions."

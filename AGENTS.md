@@ -76,3 +76,4 @@ Start with checks closest to the changed behavior and expand according to the af
 - Keep commands and paths aligned with `package.json`, configuration files, and existing code. Reference the owning source instead of duplicating changing versions or detailed feature specifications.
 - `CLAUDE.md` imports this file. Keep shared repository maintenance rules here; personal preferences and machine-specific agent settings belong outside this document.
 - Shared agent skills live in `.agents/skills`. `.claude/skills` is a committed relative symlink to it, so edit skills only under `.agents/skills`. On Windows, enable Developer Mode and `git config core.symlinks true` before checkout so the symlink is not checked out as a plain file.
+- Write skill instructions, supporting references, and agent UI metadata in English. Preserve literal Japanese sheet names, field names, official labels, and examples where needed.

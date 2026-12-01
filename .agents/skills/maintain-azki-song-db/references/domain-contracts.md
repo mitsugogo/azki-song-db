@@ -23,9 +23,7 @@
 
 ## Seichi map
 
-- `locationId` is the historical join key for visits, list rendering, and counts. Preserve it across pin moves, renames, and layer moves with the registry and resolver; layer/folder is display grouping, not identity.
-- Use layer-specific compatibility aliases. Do not strip arbitrary parenthetical suffixes.
-- Regenerate identities with `scripts/update-seichi-map-location-identities.mts` and require an idempotent result.
+- For stable location IDs, historical aliases, and DB or bundled registry updates, use [maintain-azki-seichi-identities](../../maintain-azki-seichi-identities/SKILL.md).
 - Unique visitors are computed at read time in TiDB with `COUNT(DISTINCT userId) ... GROUP BY locationId`; do not add Vercel revalidation for this flow unless requested.
 - Show the green `{n}人が訪問済` line only for counts greater than zero. Preserve two-pane layout through `lg`.
 - Layer filters persist hidden layer names under `azki-seichi-map:hidden-layers`. Keep the selector collapsed by default with an explicit collapse action, and apply filtering consistently to map, lists, and completion counts.
@@ -45,13 +43,10 @@
 - Search normalization must align half/full-width kana and hiragana/katakana. Highlight ranges must map back to original text, and filtering must not drop focus from the search field.
 - The virtualized table's header grid, row grid, and sticky sizing must change together. Channel metadata is joined by `ArchiveItem.channel_id` to `ChannelEntry.youtubeId`; omit subscriber count.
 
-## Shared player and OG metadata
+## Shared player
 
-- Main and mini views reuse the same iframe through `SharedYouTubePlayer`. Do not reintroduce duplicate players or a live seek-sync loop.
-- On maximize, prefer the live player time when constructing `/watch?t=`. Minimize/maximize must not rewind, reload, or close unexpectedly.
-- When adding a public page, add localized page metadata and an explicit OG image in the same change. Reuse `/api/og` unless the page genuinely needs a dedicated image generator; pass localized `title` and `subtitle` with `w=1200` and `h=630` through `URLSearchParams`.
-- Set Open Graph `images` with the generated path, width 1200, height 630, and localized alt text. Set Twitter to `summary_large_image`, reuse the image path, and use the site-name-inclusive page title such as `{pageTitle} | {siteName}` for `twitter:title`.
-- Keep the page metadata, Open Graph, and Twitter `description` identical to the OG image subtitle. Reuse an existing localized page lead when it expresses the same message instead of duplicating text, and preserve the relationship for both Japanese and English.
-- Add a focused `generateMetadata` test that verifies the OG image parameters, dimensions and alt text, Twitter card/title/image, canonical URL, and the shared description.
-- `/watch` metadata decides the final OG URL. When a song is missing from a cached lookup, use the existing miss-only recent fallback rather than unconditional cache busting.
-- When an OG path is explicitly excluded from redesign work, restore or leave only that path untouched and verify with a path-scoped diff.
+Use [maintain-azki-player](../../maintain-azki-player/SKILL.md) for shared iframe ownership, handoff, playback position, and volume contracts.
+
+## OG metadata
+
+Use [maintain-azki-og](../../maintain-azki-og/SKILL.md) for localized metadata, canonical URLs, OG/X images, and focused metadata tests. If a data update is missing from metadata, use [diagnose-azki-data-freshness](../../diagnose-azki-data-freshness/SKILL.md) to trace the lookup and cache path.

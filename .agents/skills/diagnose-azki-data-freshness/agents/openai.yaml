@@ -1,0 +1,4 @@
+interface:
+  display_name: "AZKi Data Freshness Diagnosis"
+  short_description: "Trace stale data through APIs, caches, and rendering"
+  default_prompt: "Use $diagnose-azki-data-freshness to identify the layer and cause of a missing data update."
