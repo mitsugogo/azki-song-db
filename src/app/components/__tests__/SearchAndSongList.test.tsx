@@ -79,7 +79,7 @@ vi.mock("../SongModeControls", () => ({
   default: () => <div data-testid="song-mode-controls" />,
 }));
 
-vi.mock("../../loading", () => ({
+vi.mock("../../[locale]/loading", () => ({
   __esModule: true,
   default: () => <div>loading</div>,
 }));

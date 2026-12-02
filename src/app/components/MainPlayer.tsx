@@ -18,7 +18,7 @@ import PlayerSection from "./PlayerSection";
 import SearchAndSongList from "./SearchAndSongList";
 import NowPlayingSongInfo from "./NowPlayingSongInfo";
 import ShareModal from "./ShareModal";
-import Loading from "../loading";
+import Loading from "../[locale]/loading";
 import type { TabletopView, WatchLayoutState } from "../hook/useWatchLayout";
 
 /**

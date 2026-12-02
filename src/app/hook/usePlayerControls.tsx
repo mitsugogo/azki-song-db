@@ -12,7 +12,7 @@ import useSongPlayCounts, {
 import { siteConfig } from "../config/siteConfig";
 import historyHelper from "../lib/history";
 import { WATCH_PATH, normalizeWatchTimeParam } from "../lib/watchUrl";
-import { groupReleaseVariants } from "../discography/utils/releaseVariants";
+import { groupReleaseVariants } from "../[locale]/discography/utils/releaseVariants";
 
 // サーバ側のルーティング設定と同期するため、クライアント上の現在の URL
 // にロケールプレフィックスが付いているかを検出して付与するヘルパー。

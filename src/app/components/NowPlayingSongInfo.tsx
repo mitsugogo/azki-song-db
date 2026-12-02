@@ -25,12 +25,12 @@ import { ChannelEntry } from "../types/api/yt/channels";
 import { getCollabUnitName } from "../config/collabUnits";
 import { getYoutubeVisibleHashtagBodies } from "../lib/hashtag";
 import AdminTools from "./AdminTools";
-import ReleaseVariantSwitcher from "../discography/components/ReleaseVariantSwitcher";
+import ReleaseVariantSwitcher from "../[locale]/discography/components/ReleaseVariantSwitcher";
 import {
   findReleaseVariantByInstanceKey,
   findReleaseVariantGroup,
   getSongInstanceKey,
-} from "../discography/utils/releaseVariants";
+} from "../[locale]/discography/utils/releaseVariants";
 
 type DescriptionCollapsibleProps = {
   text: string;

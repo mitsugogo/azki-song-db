@@ -1,5 +1,5 @@
-import { getArtTrackVideoIdsHiddenWhenMusicVideoExists } from "../discography/utils/releaseVariants";
-import { isSungByAzki } from "../search/utils/azkiOnly";
+import { getArtTrackVideoIdsHiddenWhenMusicVideoExists } from "../[locale]/discography/utils/releaseVariants";
+import { isSungByAzki } from "../[locale]/search/utils/azkiOnly";
 import type { Song } from "../types/song";
 
 export function getArtTrackVideoIdsHiddenFromHomeViewMilestones(songs: Song[]) {

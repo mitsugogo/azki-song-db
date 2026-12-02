@@ -24,7 +24,7 @@ AZKi Song Database is a Next.js App Router application backed by Google Sheets f
 
 | Area                                   | Location                                                              |
 | -------------------------------------- | --------------------------------------------------------------------- |
-| Pages, layouts, and client views       | `src/app`                                                             |
+| Pages, layouts, and client views       | `src/app/[locale]` (root layout and all pages)                        |
 | HTTP Route Handlers                    | `src/app/api`                                                         |
 | Client data fetching and normalization | `src/app/hook` (singular)                                             |
 | Shared UI, state, and helpers          | `src/app/components`, `src/app/context`, `src/app/lib`                |

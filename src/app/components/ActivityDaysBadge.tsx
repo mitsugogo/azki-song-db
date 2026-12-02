@@ -9,7 +9,7 @@ import {
   dateKeyToUtc,
   getActivityJourneyStats,
   type ActivityJourneyStats,
-} from "../activity/activityJourneyUtils";
+} from "../[locale]/activity/activityJourneyUtils";
 
 type ActivityDaysBadgeProps = {
   variant?: "header" | "light";

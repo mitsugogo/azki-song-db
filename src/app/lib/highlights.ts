@@ -488,7 +488,7 @@ export const getTodayMilestones = <T extends MilestoneHighlightItem>(
 };
 
 export const buildMilestoneSearchHref = (text: string) => {
-  return `/?q=${encodeURIComponent(`milestone:${text}`)}`;
+  return `/search?q=${encodeURIComponent(`milestone:${text}`)}`;
 };
 
 export const getTodayTimelineMilestones = (
