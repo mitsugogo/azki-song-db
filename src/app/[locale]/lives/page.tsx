@@ -8,6 +8,9 @@ import LiveBreadcrumbs from "./LiveBreadcrumbs";
 import LivesClient from "./client";
 import { buildLivePageMetadata } from "./liveMetadata";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = await getTranslations({ namespace: "Metadata.lives", locale });

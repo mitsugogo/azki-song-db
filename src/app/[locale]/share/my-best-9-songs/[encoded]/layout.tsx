@@ -5,6 +5,9 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { MyBestNineSongs } from "@/app/hook/useMyBestNineSongs";
 import { internalApiFetch } from "@/app/lib/server/internalApiFetch";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 type Props = {
   params: Promise<{ encoded: string }>;
 };

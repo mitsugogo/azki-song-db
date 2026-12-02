@@ -4,6 +4,9 @@ import { siteConfig, baseUrl } from "@/app/config/siteConfig";
 import { getLocale, getTranslations } from "next-intl/server";
 import { fetchSongsFromApiCached } from "@/app/lib/server/fetchSongs";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 type Props = {
   params: Promise<{ year: string }>;
 };

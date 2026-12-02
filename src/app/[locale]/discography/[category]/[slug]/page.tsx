@@ -14,6 +14,9 @@ import { fetchSongsFromApiCached } from "@/app/lib/server/fetchSongs";
 import ClientPage from "./ClientPage";
 import { chooseReleaseRepresentative } from "../../utils/releaseVariants";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
   let songs: Song[] = [];
 

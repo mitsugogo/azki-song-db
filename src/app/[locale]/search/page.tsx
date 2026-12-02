@@ -5,6 +5,9 @@ import { siteConfig, baseUrl } from "@/app/config/siteConfig";
 import { fetchSongsFromApiCached } from "@/app/lib/server/fetchSongs";
 import { hasMembersOnlyAccessFromCookies } from "@/app/lib/server/membersOnlyAccessCookie";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 const getSearchSummary = async (locale: string): Promise<string | null> => {
   try {
     const songs = await fetchSongsFromApiCached({ locale });

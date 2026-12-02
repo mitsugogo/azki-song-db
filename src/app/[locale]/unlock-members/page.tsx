@@ -9,6 +9,9 @@ import {
 } from "@/app/lib/membersOnlyAccess";
 import UnlockMembersClient from "./client";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const tMeta = await getTranslations({

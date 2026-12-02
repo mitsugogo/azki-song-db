@@ -36,6 +36,9 @@ import UnitAchievements, {
 } from "../components/UnitAchievements";
 import { buildUnitPageMetadata } from "../unitMetadata";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 type UnitRouteParams = { params: Promise<{ slug: string }> };
 type UnitPageProps = UnitRouteParams & {
   searchParams: Promise<{ previewDate?: string | string[] }>;

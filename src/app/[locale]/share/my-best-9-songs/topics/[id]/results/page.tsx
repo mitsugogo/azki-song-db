@@ -4,6 +4,9 @@ import { getPathname } from "@/i18n/navigation";
 import { baseUrl, siteConfig } from "@/app/config/siteConfig";
 import Client from "./client";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 type Props = {
   params: Promise<{ id: string }>;
   searchParams?: Promise<{ preview?: string | string[] }>;

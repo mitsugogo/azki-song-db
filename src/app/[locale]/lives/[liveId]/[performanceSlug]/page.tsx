@@ -17,6 +17,9 @@ import LiveComparisonClient from "../../LiveComparisonClient";
 import LiveDetailClient from "../../LiveDetailClient";
 import { buildLivePageMetadata } from "../../liveMetadata";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 type PerformancePageProps = {
   params: Promise<{ liveId: string; performanceSlug: string }>;
   searchParams?: Promise<{ performance?: string | string[] }>;

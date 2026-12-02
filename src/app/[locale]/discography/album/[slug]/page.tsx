@@ -8,6 +8,9 @@ import { fetchSongsFromApiCached } from "@/app/lib/server/fetchSongs";
 import AlbumClient from "../../[category]/AlbumClient";
 import { groupReleaseVariants } from "../../utils/releaseVariants";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 type AlbumEntry = {
   album: string;
   slug: string;

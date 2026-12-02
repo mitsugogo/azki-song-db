@@ -6,6 +6,9 @@ import { decodeThemes, buildThemeQuery } from "@/app/lib/myBestNineSongs";
 import { loadBestNineTopic } from "@/app/lib/server/bestNineTopics";
 import { validTopicId } from "@/app/lib/bestNineTopics";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 type Props = {
   searchParams: Promise<{
     title?: string | string[];

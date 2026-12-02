@@ -45,4 +45,26 @@ describe("proxy", () => {
     expect(run("/en/watch").headers.get("set-cookie")).toBeNull();
     expect(run("/watch").headers.get("set-cookie")).toBeNull();
   });
+
+  it.each([
+    ["/?v=abc&t=90", "https://example.test/watch?v=abc&t=90s"],
+    ["/?videoId=abc", "https://example.test/watch?v=abc"],
+    ["/?playlist=xyz&q=foo", "https://example.test/watch?q=foo&playlist=xyz"],
+    ["/?q=AZKi 歌", "https://example.test/search?q=AZKi%20%E6%AD%8C"],
+    ["/ja?q=foo", "https://example.test/search?q=foo"],
+    ["/en?v=abc", "https://example.test/en/watch?v=abc"],
+    ["/en/?q=foo", "https://example.test/en/search?q=foo"],
+  ])("トップの旧リンク %s を %s へリダイレクトする", (path, location) => {
+    const response = run(path);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(location);
+  });
+
+  it.each(["/", "/?utm_source=x", "/watch?q=foo", "/search?q=foo"])(
+    "%s はリダイレクトしない",
+    (path) => {
+      expect(run(path).headers.get("location")).toBeNull();
+    },
+  );
 });

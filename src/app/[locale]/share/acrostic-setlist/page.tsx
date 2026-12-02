@@ -4,6 +4,9 @@ import { baseUrl, siteConfig } from "@/app/config/siteConfig";
 import { hasMembersOnlyAccessFromCookies } from "@/app/lib/server/membersOnlyAccessCookie";
 import AcrosticSetlistPageClient from "./client";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = await getTranslations({ namespace: "Metadata.share", locale });

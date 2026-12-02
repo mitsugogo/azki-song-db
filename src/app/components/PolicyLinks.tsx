@@ -15,7 +15,6 @@ export default function PolicyLinks({
       <div className="flex flex-wrap justify-center gap-x-5 gap-y-1">
         <Link
           href="/terms"
-          prefetch={false}
           onClick={onNavigate}
           className="underline underline-offset-2 hover:opacity-80"
         >
@@ -23,7 +22,6 @@ export default function PolicyLinks({
         </Link>
         <Link
           href="/privacy"
-          prefetch={false}
           onClick={onNavigate}
           className="underline underline-offset-2 hover:opacity-80"
         >

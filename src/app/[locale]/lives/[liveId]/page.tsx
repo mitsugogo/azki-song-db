@@ -15,6 +15,9 @@ import LiveBreadcrumbs from "../LiveBreadcrumbs";
 import LiveDetailClient from "../LiveDetailClient";
 import { buildLivePageMetadata } from "../liveMetadata";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 type LivePageProps = {
   params: Promise<{ liveId: string }>;
   searchParams: Promise<{ performance?: string | string[] }>;

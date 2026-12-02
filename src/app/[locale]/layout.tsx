@@ -74,10 +74,8 @@ export const viewport: Viewport = {
   userScalable: false,
 };
 
-// Phase 1 of the static rendering migration only moves the root layout under
-// the locale segment. Keep every page request-time rendered until each page is
-// made static deliberately.
-export const dynamic = "force-dynamic";
+// Pages without request or song data are prerendered for each locale. Pages
+// that depend on them opt into `dynamic = "force-dynamic"` individually.
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -88,7 +86,7 @@ export default async function RootLayout({
   children,
   params,
 }: LayoutProps<"/[locale]">) {
-  // `dynamicParams = false` does not apply while the segment is force-dynamic,
+  // `dynamicParams = false` does not cover segments below a force-dynamic page,
   // so reject unknown values such as `/favicon.txt` explicitly.
   if (!hasLocale(routing.locales, (await params).locale)) {
     notFound();

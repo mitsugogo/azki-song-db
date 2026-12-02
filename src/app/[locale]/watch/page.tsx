@@ -24,6 +24,9 @@ import {
 } from "@/app/lib/playlistUrl";
 import { getSongModeMetadataKey } from "@/app/config/songModes";
 
+// Renders from request data or live song data on every request.
+export const dynamic = "force-dynamic";
+
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
