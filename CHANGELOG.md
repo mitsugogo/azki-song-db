@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.53.1](https://github.com/mitsugogo/azki-song-db/compare/v2.53.0...v2.53.1) (2026-12-02)
+
+### Bug Fixes
+
+* デプロイ後に始まった活動の月ページが 404 になる問題を直す ([a85ec63](https://github.com/mitsugogo/azki-song-db/commit/a85ec6355425c209abe0931195446e7e57f8b28a))
+* プレイリストの再生リンクを /watch?playlist= に直す ([9771b4e](https://github.com/mitsugogo/azki-song-db/commit/9771b4e355d1787361532f83ec061ad18966efa6))
+* 検索への内部リンクを /search?q= に直す ([5437a9e](https://github.com/mitsugogo/azki-song-db/commit/5437a9e1e320cb57e828026a2f32ba357720a5cb))
+
+### Performance Improvements
+
+* 曲データに依存しないページを静的生成する ([5880ea9](https://github.com/mitsugogo/azki-song-db/commit/5880ea97c9979186fb64964aada3355a5dd95c02))
+* 毎回描画するページへのリンクを既定で prefetch しない ([8ce83c2](https://github.com/mitsugogo/azki-song-db/commit/8ce83c28a6d23b4072cd538e9d12a7c6d2b98f20))
+* 関数呼び出しとフォント読み込みを削減する ([ffbec7d](https://github.com/mitsugogo/azki-song-db/commit/ffbec7d861d6482af9f5b1c96eb61b883d471580))
+
 ## [2.53.0](https://github.com/mitsugogo/azki-song-db/compare/v2.52.1...v2.53.0) (2026-12-02)
 
 ### Features
