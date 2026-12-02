@@ -1,0 +1,4 @@
+interface:
+  display_name: "AZKi Sheets Field Changes"
+  short_description: "Propagate sheet fields through APIs, hooks, and UI"
+  default_prompt: "Use $change-azki-sheet-fields to propagate and verify the requested sheet field change through its consumers."

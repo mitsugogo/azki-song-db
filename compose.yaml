@@ -1,0 +1,23 @@
+# ローカル開発用の DB（本番の TiDB Cloud と同じ TiDB をシングルノードで起動する）
+# 起動: docker compose up -d → pnpm db:migrate
+services:
+  tidb:
+    image: pingcap/tidb:v8.5.8
+    command:
+      - --store=unistore
+      - --path=/var/lib/tidb
+    ports:
+      # ホスト側はループバックだけに公開する。ポートは LOCAL_DB_PORT で変更できる。
+      - "127.0.0.1:${LOCAL_DB_PORT:-4000}:4000"
+    volumes:
+      - tidb-data:/var/lib/tidb
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:10080/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  tidb-data:

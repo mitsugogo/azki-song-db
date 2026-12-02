@@ -8,25 +8,72 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# Project Guidelines
+# Repository Maintenance Guidelines
 
-## Toolchain and Validation
+AZKi Song Database is a Next.js App Router application backed by Google Sheets for song and activity data and Prisma/TiDB for user data.
 
-- Use Node.js 24.x and the pnpm version declared in `package.json`'s `packageManager` field. Prefer `corepack pnpm ...` when the globally installed pnpm differs.
-- Install dependencies with `pnpm install --frozen-lockfile`. Use `packageManager` as the single source for the pnpm version; omit the `version` input from `pnpm/action-setup` in `.github/workflows/`. Pin GitHub Actions to full commit SHAs.
-- Run `pnpm lint` for the repository-wide Prettier check, `pnpm test -- --run` for CI-style unit tests, and `pnpm test:e2e` for Playwright tests. `pnpm build` also runs `scripts/pre-build.js` and Prisma generation.
-- Environment variables and data-source setup are documented in [README.md](README.md) and [README_ja.md](README_ja.md). Do not expose `.env.local` values in code, logs, or test output.
-- When a check exposes unrelated pre-existing failures, report them separately and keep the change scoped to the requested behavior.
+## Toolchain and Dependencies
 
-## Architecture
+- Use the Node.js version declared in `package.json` under `engines.node` and the pnpm version declared in `packageManager`. Keep `package.json` as the source of truth rather than duplicating version numbers here.
+- Prefer `corepack pnpm ...` when the globally installed pnpm differs from the declared version.
+- Install dependencies with `pnpm install --frozen-lockfile`. Avoid regenerating dependencies or `node_modules` solely to run checks. `pnpm exec` and `pnpm run` may install automatically when `node_modules` is out of date; syncing to the existing lockfile is acceptable, but do not change `pnpm-lock.yaml` unless the task requires it.
+- In GitHub Actions, omit the `version` input from `pnpm/action-setup` so it reads `packageManager`. Pin Actions to full commit SHAs.
+- See [README.md](README.md) and [README_ja.md](README_ja.md) for environment variables and data-source setup. Never expose `.env*` values, connection strings, API keys, or private keys in code, logs, or test output.
 
-- This is a Next.js App Router application. Pages, layouts, and client components live under `src/app`; HTTP Route Handlers live under `src/app/api`; shared client data access is commonly implemented as hooks under `src/app/hook`.
-- Google Sheets-backed data is read by server-side API routes and consumed by client hooks. Preserve that boundary instead of calling external data sources directly from client components; `src/app/hook/useSongs.tsx` and `src/app/api/songs/route.tsx` are representative examples.
-- Locales are `ja` (default) and `en`, with locale prefixes used only when needed. Use the helpers from `src/i18n/navigation.ts` for localized `Link`, router, and pathname operations rather than importing these APIs from `next/navigation`.
-- `src/proxy.ts` rewrites locale-prefixed paths and passes the locale through `x-locale`; changes to routing should be checked together with `src/i18n/routing.ts` and `src/i18n/request.ts`.
-- Prisma schema and migrations live under `prisma/`. Treat `src/generated/prisma/` as generated output and do not edit it directly; update the schema or migrations and regenerate instead.
+## Repository Structure
 
-## Next.js and Generated Files
+| Area                                   | Location                                                              |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| Pages, layouts, and client views       | `src/app`                                                             |
+| HTTP Route Handlers                    | `src/app/api`                                                         |
+| Client data fetching and normalization | `src/app/hook` (singular)                                             |
+| Shared UI, state, and helpers          | `src/app/components`, `src/app/context`, `src/app/lib`                |
+| Server-only helpers                    | `src/app/lib/server`                                                  |
+| Translations and locale handling       | `src/messages/ja.json`, `src/messages/en.json`, `src/i18n`            |
+| Database schema and migrations         | `prisma/schema.prisma`, `prisma/migrations`, `prisma.config.ts`       |
+| Unit and component tests               | Nearby `__tests__` directories, `vitest.config.ts`, `vitest.setup.ts` |
+| End-to-end tests                       | `e2e`, `playwright.config.ts`                                         |
 
-- Before changing Next.js APIs or configuration, read the relevant guide under `node_modules/next/dist/docs/` as required by the generated instructions above.
-- Preserve the `next dev` generated block at the top of this file. It may be regenerated automatically and should not be removed or rewritten.
+The `@/` alias resolves to `src/`. Follow nearby code for file placement and implementation conventions.
+
+## Architecture and Compatibility
+
+- Before writing Next.js code, read the relevant guide in `node_modules/next/dist/docs/` as required by the generated instructions above. Check APIs and deprecations against the installed version.
+- Keep Google Sheets access on the server and consume it through API routes and client hooks. Representative examples are `src/app/api/songs/route.tsx` and `src/app/hook/useSongs.tsx`. Keep database authorization and aggregation on the server as well.
+- When changing sheet columns or API fields, trace the fetch range, header aliases, types, hook normalization, merge helpers, all display surfaces, and related tests. Preserve official names, column names, and date semantics.
+- For cached APIs, check `src/app/lib/cacheTags.ts` and preserve existing Cache-Control and `Vercel-Cache-Tag` behavior, including consistency after data updates.
+- Supported locales are `ja` (default) and `en`, with locale prefixes used only when needed. Use `src/i18n/navigation.ts` for localized links, routers, and pathnames rather than importing them from `next/navigation`. Review `src/proxy.ts`, `src/i18n/routing.ts`, and `src/i18n/request.ts` together when changing routing.
+- Keep user-facing translations aligned across both locales. New pages should follow existing layouts, breadcrumbs, and navigation patterns. Public pages also need canonical URLs, OG/X metadata, and related metadata tests.
+- Reuse shared UI components and prefer suitable Mantine components and hooks. Preserve existing responsive behavior and collapsed states.
+- For playback changes, review `SharedYouTubePlayer` and related hooks. Preserve playback across route changes and main/mini player transitions without unintended reloads, rewinds, or duplicate playback.
+- For authentication and library changes, review `src/app/context/UserLibraryContext.tsx` and `src/app/lib/server/userLibrary.ts`. Preserve pending actions after OAuth, legacy localStorage migration, and visibility rules.
+- For Prisma changes, update the schema, migrations, and affected types, queries, and fallback objects together. Do not edit `src/generated/prisma/` directly; regenerate it from the schema.
+
+## Validation
+
+Start with checks closest to the changed behavior and expand according to the affected scope. Documentation-only changes do not require application builds, unit tests, or E2E tests.
+
+| Purpose                          | Command and notes                                                                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Focused unit tests               | `pnpm exec vitest run <test-files>`                                                                                          |
+| CI unit tests                    | `pnpm test -- --run`; see `.github/workflows/test.yml`                                                                       |
+| Focused formatting check         | `pnpm exec prettier --check <files>`                                                                                         |
+| Repository formatting check      | `pnpm lint`; this runs Prettier, not ESLint or type checking                                                                 |
+| Markdown formatting check        | `pnpm exec prettier --check --ignore-path .gitignore <file.md>`; `.prettierignore` normally excludes Markdown                |
+| Type checking                    | `pnpm exec tsc --noEmit` when relevant                                                                                       |
+| Prisma validation and generation | `pnpm exec prisma validate` and `pnpm exec prisma generate` for schema changes                                               |
+| Production build                 | `pnpm build` when relevant; also updates `public/build-info.json` through `scripts/pre-build.js` and generates Prisma output |
+| End-to-end tests                 | `pnpm test:e2e`; review the target URL and web-server settings in `playwright.config.ts` before running                      |
+| Final diff review                | `git diff --check`, `git diff`, `git status --short`                                                                         |
+
+- `pnpm format` rewrites the entire repository. Run Prettier only on affected files for scoped changes.
+- Inspect generated files after validation and keep unrelated changes out of the patch.
+- Distinguish environment failures and unrelated pre-existing failures from regressions introduced by the change.
+
+## Maintaining This Guide
+
+- Preserve the `next dev` generated block at the top of this file without rewriting it; Next.js may regenerate it automatically.
+- Keep commands and paths aligned with `package.json`, configuration files, and existing code. Reference the owning source instead of duplicating changing versions or detailed feature specifications.
+- `CLAUDE.md` imports this file. Keep shared repository maintenance rules here; personal preferences and machine-specific agent settings belong outside this document.
+- Shared agent skills live in `.agents/skills`. `.claude/skills` is a committed relative symlink to it, so edit skills only under `.agents/skills`. On Windows, enable Developer Mode and `git config core.symlinks true` before checkout so the symlink is not checked out as a plain file.
+- Write skill instructions, supporting references, and agent UI metadata in English. Preserve literal Japanese sheet names, field names, official labels, and examples where needed.

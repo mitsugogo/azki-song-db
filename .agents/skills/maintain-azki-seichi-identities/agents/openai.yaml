@@ -1,0 +1,4 @@
+interface:
+  display_name: "AZKi Seichi Identity Maintenance"
+  short_description: "Maintain stable map identities and registry history"
+  default_prompt: "Use $maintain-azki-seichi-identities to review and verify the requested changes while preserving location IDs and history."

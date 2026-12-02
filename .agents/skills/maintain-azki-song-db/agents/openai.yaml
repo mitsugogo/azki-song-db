@@ -1,0 +1,4 @@
+interface:
+  display_name: "AZKi Song DB Maintainer"
+  short_description: "Preserve repository contracts while implementing changes"
+  default_prompt: "Use $maintain-azki-song-db to implement and verify a change in this repository."

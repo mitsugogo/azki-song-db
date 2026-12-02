@@ -62,10 +62,6 @@ next-env.d.ts
 .github/copilot-instructions.md
 .github/for_copilot/*
 
-# agents
-.agents
-skills-lock.json
-
 # local research notes
 /.codex/research/
 

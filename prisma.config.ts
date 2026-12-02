@@ -3,8 +3,11 @@
 import { config as dotenvConfig } from "dotenv";
 import { defineConfig } from "prisma/config";
 
-// ローカル実行時は .env.local を優先して読み込む
-dotenvConfig({ path: ".env.local", override: true });
+// Next.js の開発時と同じ優先順位で読み込む。
+// シェルで設定した値 > .env.development.local > .env.local > .env
+// （override: false なので、先に読み込んだ値やシェルの値は上書きしない）
+dotenvConfig({ path: ".env.development.local", override: false });
+dotenvConfig({ path: ".env.local", override: false });
 dotenvConfig({ path: ".env", override: false });
 
 export default defineConfig({
