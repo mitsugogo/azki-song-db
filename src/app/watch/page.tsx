@@ -17,6 +17,7 @@ import {
   fetchSongMetadataLookup,
   fetchSongsFromApiCached,
 } from "@/app/lib/server/fetchSongs";
+import { hasMembersOnlyAccessFromCookies } from "@/app/lib/server/membersOnlyAccessCookie";
 import {
   encodePlaylistOgPayload,
   tryDecodePlaylistUrlParam,
@@ -276,6 +277,7 @@ export async function generateMetadata({
   };
 }
 
-export default function WatchPage() {
-  return <WatchPageClient />;
+export default async function WatchPage() {
+  const includeMembersOnly = await hasMembersOnlyAccessFromCookies();
+  return <WatchPageClient includeMembersOnly={includeMembersOnly} />;
 }

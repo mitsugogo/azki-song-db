@@ -52,10 +52,16 @@ const MATCH_SOURCE_KEYS: Record<AcrosticMatchSource, string> = {
   alias: "alias",
 };
 
-export default function AcrosticSetlistPageClient() {
+type AcrosticSetlistPageClientProps = {
+  includeMembersOnly?: boolean;
+};
+
+export default function AcrosticSetlistPageClient({
+  includeMembersOnly = false,
+}: AcrosticSetlistPageClientProps) {
   const t = useTranslations("Share.acrosticSetlist");
   const dm = useTranslations("DrawerMenu");
-  const { allSongs, isLoading } = useSongs({ includeMembersOnly: true });
+  const { allSongs, isLoading } = useSongs({ includeMembersOnly });
   const { authenticated, ready, requestSignIn, encodePlaylistUrlParam } =
     usePlaylists();
   const [input, setInput] = useState("");

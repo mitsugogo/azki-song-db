@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { baseUrl, siteConfig } from "@/app/config/siteConfig";
+import { hasMembersOnlyAccessFromCookies } from "@/app/lib/server/membersOnlyAccessCookie";
 import AcrosticSetlistPageClient from "./client";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -53,6 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function AcrosticSetlistPage() {
-  return <AcrosticSetlistPageClient />;
+export default async function AcrosticSetlistPage() {
+  const includeMembersOnly = await hasMembersOnlyAccessFromCookies();
+  return <AcrosticSetlistPageClient includeMembersOnly={includeMembersOnly} />;
 }

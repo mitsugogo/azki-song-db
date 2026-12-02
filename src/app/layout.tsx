@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_JP, Geist, Geist_Mono } from "next/font/google";
+import { Noto_Sans_JP } from "next/font/google";
 import "@mantine/core/styles.css";
 import "@mantine/charts/styles.css";
 import "@mantine/dates/styles.css";
@@ -13,24 +13,6 @@ import { getLocale, getMessages } from "next-intl/server";
 import { theme } from "./theme";
 import ClientProviders from "./components/ClientProviders";
 import { siteConfig, baseUrl } from "./config/siteConfig";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-  preload: true,
-  adjustFontFallback: false,
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-  preload: true,
-  adjustFontFallback: false,
-});
 
 const notoSans = Noto_Sans_JP({
   variable: "--font-noto-sans",
@@ -98,10 +80,7 @@ export default async function RootLayout({
   const messages = await getMessages();
   const shouldInjectToolbar = process.env.NODE_ENV === "development";
   return (
-    <html
-      lang={locale}
-      className={`${notoSans.variable} ${geistSans.variable} ${geistMono.variable} antialiased`}
-    >
+    <html lang={locale} className={`${notoSans.variable} antialiased`}>
       <head>
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="icon" href="/favicon.ico" />

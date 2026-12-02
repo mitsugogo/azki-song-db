@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import SearchPageClient from "./client";
 import { siteConfig, baseUrl } from "@/app/config/siteConfig";
 import { fetchSongsFromApiCached } from "@/app/lib/server/fetchSongs";
+import { hasMembersOnlyAccessFromCookies } from "@/app/lib/server/membersOnlyAccessCookie";
 
 const getSearchSummary = async (locale: string): Promise<string | null> => {
   try {
@@ -175,6 +176,7 @@ export async function generateMetadata({
   };
 }
 
-export default function SearchPage() {
-  return <SearchPageClient />;
+export default async function SearchPage() {
+  const includeMembersOnly = await hasMembersOnlyAccessFromCookies();
+  return <SearchPageClient includeMembersOnly={includeMembersOnly} />;
 }

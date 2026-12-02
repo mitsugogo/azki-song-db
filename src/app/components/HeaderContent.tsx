@@ -35,6 +35,7 @@ export default function HeaderContent({
           <div className="flex min-w-0 items-center gap-1 md:shrink-0 md:gap-3 lg:ml-2">
             <Link
               href="/"
+              prefetch={false}
               className={`min-w-0 max-w-full ${variant === "light" ? "text-primary dark:text-pink-200" : ""}`}
             >
               <Title className="hidden sm:block truncate text-lg lg:text-lg font-semibold tracking-[0.06em]">

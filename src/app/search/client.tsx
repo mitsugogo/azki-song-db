@@ -71,9 +71,15 @@ const getInitialFilterMode = (): FilterMode => {
   return tab && isFilterMode(tab) ? tab : "categories";
 };
 
-const SearchPageClient = () => {
+type SearchPageClientProps = {
+  includeMembersOnly?: boolean;
+};
+
+const SearchPageClient = ({
+  includeMembersOnly = false,
+}: SearchPageClientProps) => {
   const viewportRef = usePageNavigationViewport();
-  const { allSongs, isLoading } = useSongs({ includeMembersOnly: true });
+  const { allSongs, isLoading } = useSongs({ includeMembersOnly });
   const [windowWidth, setWindowWidth] = useState(0);
   const [searchValue, setSearchValue] = useState<string[]>([]);
   const [filterMode, setFilterMode] =

@@ -8,13 +8,19 @@ import FoldableToggle from "../components/FoldableToggle";
 import { SongsQueryOptionsProvider } from "../hook/useSongs";
 import useWatchLayout from "../hook/useWatchLayout";
 
-export default function WatchPageClient() {
+type WatchPageClientProps = {
+  includeMembersOnly?: boolean;
+};
+
+export default function WatchPageClient({
+  includeMembersOnly = false,
+}: WatchPageClientProps) {
   const layout = useWatchLayout();
   const hideHeader = layout.mode === "tabletop";
   const showFooter = layout.mode === "landscape-columns";
 
   return (
-    <SongsQueryOptionsProvider value={{ includeMembersOnly: true }}>
+    <SongsQueryOptionsProvider value={{ includeMembersOnly }}>
       <div
         className="h-dvh flex flex-col"
         data-watch-layout={layout.mode}

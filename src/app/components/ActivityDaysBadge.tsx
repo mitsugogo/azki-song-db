@@ -75,6 +75,7 @@ export default function ActivityDaysBadge({
     >
       <Link
         href="/activity"
+        prefetch={false}
         aria-label={description}
         className={`inline-flex h-8 shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full pl-0.5 pr-2 text-[10px] leading-none md:h-10 md:gap-1.5 md:pr-2.5 md:text-xs ${
           variant === "header"

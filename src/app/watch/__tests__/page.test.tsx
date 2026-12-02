@@ -42,7 +42,7 @@ vi.mock("@/app/config/siteConfig", () => ({
   },
 }));
 
-import { generateMetadata } from "../page";
+import WatchPage, { generateMetadata } from "../page";
 
 const song: Song = {
   title: "New Song",
@@ -301,4 +301,34 @@ describe("watch generateMetadata", () => {
       expect(result.openGraph?.url).toBe(canonical);
     },
   );
+});
+
+describe("WatchPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("MEMBERS_ONLY_SONGS_PASSWORD", "test-password");
+    vi.stubEnv("MEMBERS_ONLY_COOKIE_SECRET", "test-cookie-secret");
+    setRequestCookies();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each(["", "session=value", `${membersOnlyAccessCookieName}=invalid`])(
+    "閲覧権限のない Cookie (%s) ではメン限曲を要求しない",
+    async (cookie) => {
+      setRequestCookies(cookie);
+      const element = await WatchPage();
+
+      expect(element.props).toEqual({ includeMembersOnly: false });
+    },
+  );
+
+  it("有効な閲覧権限 Cookie があればメン限曲を要求する", async () => {
+    setValidMembersOnlyCookie();
+    const element = await WatchPage();
+
+    expect(element.props).toEqual({ includeMembersOnly: true });
+  });
 });
