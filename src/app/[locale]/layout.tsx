@@ -76,7 +76,9 @@ export const viewport: Viewport = {
 
 // Pages without request or song data are prerendered for each locale. Pages
 // that depend on them opt into `dynamic = "force-dynamic"` individually.
-export const dynamicParams = false;
+// `dynamicParams` is left at its default: `false` here would be inherited by
+// nested routes and turn their params outside `generateStaticParams` (such as
+// `/activity/2027/01` after a deploy in 2026/12) into 404s.
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -86,8 +88,8 @@ export default async function RootLayout({
   children,
   params,
 }: LayoutProps<"/[locale]">) {
-  // `dynamicParams = false` does not cover segments below a force-dynamic page,
-  // so reject unknown values such as `/favicon.txt` explicitly.
+  // Unknown values such as `/favicon.txt` reach this segment because
+  // `dynamicParams` stays enabled, so reject them explicitly.
   if (!hasLocale(routing.locales, (await params).locale)) {
     notFound();
   }
