@@ -81,7 +81,7 @@ export function PlaylistPlayButton({
     <Button
       component={Link}
       href={{
-        pathname: "/",
+        pathname: "/watch",
         query: { playlist: encodePlaylistUrlParam(playlist) },
       }}
       size="sm"

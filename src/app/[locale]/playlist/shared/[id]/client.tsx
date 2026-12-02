@@ -32,7 +32,7 @@ export default function SharedPlaylistClient({
       <Button
         component={Link}
         href={{
-          pathname: "/",
+          pathname: "/watch",
           query: { playlist: encodePlaylistUrlParam(playlist) },
         }}
         color="pink"

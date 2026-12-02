@@ -420,7 +420,7 @@ export default function AcrosticSetlistPageClient({
                 <Button
                   component={Link}
                   href={{
-                    pathname: "/",
+                    pathname: "/watch",
                     query: { playlist: encodedPlaylist },
                   }}
                   leftSection={<HiPlay />}
