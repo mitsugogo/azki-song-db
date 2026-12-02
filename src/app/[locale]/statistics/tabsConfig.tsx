@@ -47,7 +47,7 @@ export const getTabsConfig = (t: Translate): TabConfig[] => [
         header: t("columns.songName"),
         cell: (info) => (
           <Link
-            href={`/?q=title:${info.getValue<string>()}`}
+            href={`/search?q=title:${info.getValue<string>()}`}
             className="font-semibold text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
           >
             {info.getValue<string>()}
@@ -80,7 +80,7 @@ export const getTabsConfig = (t: Translate): TabConfig[] => [
         header: t("columns.artistName"),
         cell: (info) => (
           <Link
-            href={`/?q=artist:${info.getValue<string>()}`}
+            href={`/search?q=artist:${info.getValue<string>()}`}
             className="font-semibold text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
           >
             {info.getValue<string>()}
@@ -112,7 +112,7 @@ export const getTabsConfig = (t: Translate): TabConfig[] => [
         header: t("columns.songName"),
         cell: (info) => (
           <Link
-            href={`/?q=title:${info.getValue<string>()}`}
+            href={`/search?q=title:${info.getValue<string>()}`}
             className="font-semibold text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
           >
             {info.getValue<string>()}
@@ -145,7 +145,7 @@ export const getTabsConfig = (t: Translate): TabConfig[] => [
         header: t("columns.tag"),
         cell: (info) => (
           <Link
-            href={`/?q=tag:${info.getValue<string>()}`}
+            href={`/search?q=tag:${info.getValue<string>()}`}
             className="text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
           >
             <Badge className="inline lg:whitespace-nowrap">
@@ -183,7 +183,7 @@ export const getTabsConfig = (t: Translate): TabConfig[] => [
         header: t("columns.milestone"),
         cell: (info) => (
           <Link
-            href={`/?q=milestone:${info.getValue<string>()}`}
+            href={`/search?q=milestone:${info.getValue<string>()}`}
             className="text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
           >
             <Badge className="inline lg:whitespace-nowrap">
@@ -281,7 +281,7 @@ export const getTabsConfig = (t: Translate): TabConfig[] => [
         header: t("columns.songName"),
         cell: (info) => (
           <Link
-            href={`/?q=title:${info.getValue<string>()}`}
+            href={`/search?q=title:${info.getValue<string>()}`}
             prefetch={false}
             className="font-semibold text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
           >
@@ -295,7 +295,7 @@ export const getTabsConfig = (t: Translate): TabConfig[] => [
         header: t("columns.artist"),
         cell: (info) => (
           <Link
-            href={`/?q=artist:${info.getValue<string>()}`}
+            href={`/search?q=artist:${info.getValue<string>()}`}
             prefetch={false}
             className="text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
           >
@@ -378,7 +378,7 @@ export const getTabsConfig = (t: Translate): TabConfig[] => [
         header: t("columns.songName"),
         cell: (info) => (
           <Link
-            href={`/?q=title:${info.getValue<string>()}`}
+            href={`/search?q=title:${info.getValue<string>()}`}
             prefetch={false}
             className="font-semibold text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
           >
@@ -392,7 +392,7 @@ export const getTabsConfig = (t: Translate): TabConfig[] => [
         header: t("columns.artist"),
         cell: (info) => (
           <Link
-            href={`/?q=artist:${info.getValue<string>()}`}
+            href={`/search?q=artist:${info.getValue<string>()}`}
             prefetch={false}
             className="text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
           >

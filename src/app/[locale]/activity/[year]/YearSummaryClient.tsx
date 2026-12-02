@@ -93,7 +93,7 @@ export default function YearSummaryClient({ initialSongs, year }: Props) {
   const { items: externalMilestones } = useMilestones();
 
   const buildMilestoneSearchHref = (milestone: string) => {
-    return `/?q=${encodeURIComponent(`milestone:${milestone}`)}`;
+    return `/search?q=${encodeURIComponent(`milestone:${milestone}`)}`;
   };
 
   const yearNumber = Number(year);
@@ -471,7 +471,7 @@ export default function YearSummaryClient({ initialSongs, year }: Props) {
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         <Link
-          href={`/?q=year:${displayYear}`}
+          href={`/search?q=year:${displayYear}`}
           className="border rounded p-4 card-glassmorphism hover-lift-shadow"
         >
           <div className="text-sm text-gray-700 dark:text-light-gray-400">
@@ -482,7 +482,7 @@ export default function YearSummaryClient({ initialSongs, year }: Props) {
           </div>
         </Link>
         <Link
-          href={`/?q=year:${displayYear}|tag:歌枠`}
+          href={`/search?q=year:${displayYear}|tag:歌枠`}
           className="border rounded p-4 card-glassmorphism hover-lift-shadow"
         >
           <div className="text-sm text-gray-700 dark:text-light-gray-400">
@@ -497,7 +497,7 @@ export default function YearSummaryClient({ initialSongs, year }: Props) {
           </div>
         </Link>
         <Link
-          href={`/?q=year:${displayYear}|tag:ゲスト出演`}
+          href={`/search?q=year:${displayYear}|tag:ゲスト出演`}
           className="border rounded p-4 card-glassmorphism hover-lift-shadow"
         >
           <div className="text-sm text-gray-700 dark:text-light-gray-400">
@@ -513,7 +513,7 @@ export default function YearSummaryClient({ initialSongs, year }: Props) {
         </Link>
 
         <Link
-          href={`/?q=year:${displayYear}|original-songs`}
+          href={`/search?q=year:${displayYear}|original-songs`}
           className="border rounded p-4 card-glassmorphism hover-lift-shadow"
         >
           <div className="text-sm text-gray-700 dark:text-light-gray-400">
@@ -530,7 +530,7 @@ export default function YearSummaryClient({ initialSongs, year }: Props) {
           </div>
         </Link>
         <Link
-          href={`/?q=year:${displayYear}|tag:カバー曲`}
+          href={`/search?q=year:${displayYear}|tag:カバー曲`}
           className="border rounded p-4 card-glassmorphism hover-lift-shadow"
         >
           <div className="text-sm text-gray-700 dark:text-light-gray-400">
@@ -879,14 +879,14 @@ export default function YearSummaryClient({ initialSongs, year }: Props) {
             }
             )
             <Link
-              href={`/?q=year:${displayYear}|original-songs`}
+              href={`/search?q=year:${displayYear}|original-songs`}
               className="ml-4 text-sm hover:underline text-primary dark:text-primary-300"
             >
               <FaPlay className="inline-block mr-1" />
               {t("originalLabel")}
             </Link>
             <Link
-              href={`/?q=year:${displayYear}|tag:カバー曲`}
+              href={`/search?q=year:${displayYear}|tag:カバー曲`}
               className="ml-4 text-sm hover:underline text-primary dark:text-primary-300"
             >
               <FaPlay className="inline-block mr-1" />

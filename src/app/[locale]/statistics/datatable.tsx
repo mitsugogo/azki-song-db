@@ -429,7 +429,7 @@ export default function DataTable<
                                       </div>
                                       <div className="flex-1 min-w-0 px-3 py-1 text-sm">
                                         <Link
-                                          href={`/?q=title:${s.title}`}
+                                          href={`/search?q=title:${s.title}`}
                                           className="text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
                                         >
                                           {s.title}
@@ -437,7 +437,7 @@ export default function DataTable<
                                       </div>
                                       <div className="flex-1 min-w-0 px-3 py-1 text-sm">
                                         <Link
-                                          href={`/?q=artist:${s.artist}`}
+                                          href={`/search?q=artist:${s.artist}`}
                                           className="text-primary hover:text-primary-700 dark:text-pink-400 dark:hover:text-pink-500"
                                         >
                                           {s.artist}
@@ -449,7 +449,7 @@ export default function DataTable<
                                             key={tag}
                                             className="inline mr-1 lg:whitespace-nowrap"
                                           >
-                                            <Link href={`/?q=tag:${tag}`}>
+                                            <Link href={`/search?q=tag:${tag}`}>
                                               {tag}
                                             </Link>
                                           </Badge>

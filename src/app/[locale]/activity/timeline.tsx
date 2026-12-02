@@ -47,7 +47,7 @@ function toJstMonthDayKey(date: Date) {
 }
 
 function buildMilestoneSearchHref(text: string) {
-  return `/?q=${encodeURIComponent(`milestone:${text}`)}`;
+  return `/search?q=${encodeURIComponent(`milestone:${text}`)}`;
 }
 
 export default function Timeline({ songs }: { songs: Song[] }) {

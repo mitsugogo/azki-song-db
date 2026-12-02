@@ -118,7 +118,7 @@ function SongDetailsVariantRow({
       </Table.Td>
       <Table.Td>
         <Link
-          href={`/?q=artist:${selectedSong.artist}`}
+          href={`/search?q=artist:${selectedSong.artist}`}
           className="text-primary hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-500"
         >
           {selectedSong.artist}
@@ -131,7 +131,7 @@ function SongDetailsVariantRow({
             .map((n: string, i: number, arr: string[]) => (
               <span key={i}>
                 <Link
-                  href={`/?q=lyricist:${n}`}
+                  href={`/search?q=lyricist:${n}`}
                   className="text-primary hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-500 mr-1"
                 >
                   {n}
@@ -147,7 +147,7 @@ function SongDetailsVariantRow({
             .map((n: string, i: number, arr: string[]) => (
               <span key={i}>
                 <Link
-                  href={`/?q=composer:${n}`}
+                  href={`/search?q=composer:${n}`}
                   className="text-primary hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-500 mr-1"
                 >
                   {n}
@@ -163,7 +163,7 @@ function SongDetailsVariantRow({
             .map((n: string, i: number, arr: string[]) => (
               <span key={i}>
                 <Link
-                  href={`/?q=arranger:${n}`}
+                  href={`/search?q=arranger:${n}`}
                   className="text-primary hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-500 mr-1"
                 >
                   {n}
@@ -339,7 +339,7 @@ const SongDetails = ({
                   {song.firstVideo.lyricist.split("、").map((n, i) => (
                     <Link
                       key={i + "_lyricist"}
-                      href={`/?q=lyricist:${n}`}
+                      href={`/search?q=lyricist:${n}`}
                       className="text-primary hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-500 mr-1"
                     >
                       {n}
@@ -353,7 +353,7 @@ const SongDetails = ({
                   {song.firstVideo.composer.split("、").map((n, i) => (
                     <Link
                       key={i + "_composer"}
-                      href={`/?q=composer:${n}`}
+                      href={`/search?q=composer:${n}`}
                       className="text-primary hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-500 mr-1"
                     >
                       {n}
@@ -367,7 +367,7 @@ const SongDetails = ({
                   {song.firstVideo.arranger.split("、").map((n, i) => (
                     <Link
                       key={i + "_arranger"}
-                      href={`/?q=arranger:${n}`}
+                      href={`/search?q=arranger:${n}`}
                       className="text-primary hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-500 mr-1"
                     >
                       {n}
