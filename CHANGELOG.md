@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.53.0](https://github.com/mitsugogo/azki-song-db/compare/v2.52.1...v2.53.0) (2026-12-02)
+
+### Features
+
+* **db:** ローカル開発用の TiDB を Docker で起動できるようにする ([22265fb](https://github.com/mitsugogo/azki-song-db/commit/22265fbd6099ab334e7708b1c8cc7811faf5896e))
+* **db:** 本番 DB のマイグレーション用スクリプトとワークフローを追加 ([3cb27f2](https://github.com/mitsugogo/azki-song-db/commit/3cb27f2717a604a8b49766a42978cb7cea4fa099))
+
 ## [2.52.1](https://github.com/mitsugogo/azki-song-db/compare/v2.52.0...v2.52.1) (2026-12-01)
 
 ### Bug Fixes
