@@ -1,4 +1,4 @@
-import type { ActivityMonth } from "../activity/monthActivity";
+import type { ActivityMonth } from "../[locale]/activity/monthActivity";
 import type { AnniversaryActivityTimelineItem } from "../hook/useActivityTimeline";
 import type { AnniversaryItem } from "../types/anniversaryItem";
 import {

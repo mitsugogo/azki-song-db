@@ -30,10 +30,10 @@ import {
 } from "react-icons/md";
 import CreatePlaylistModal from "./CreatePlaylistModal";
 import { usePlaylistActions } from "../hook/usePlaylistActions";
-import Loading from "../loading";
+import Loading from "../[locale]/loading";
 import { getSongMode, type SongMode } from "./songModeMenu";
 import SongModeControls from "./SongModeControls";
-import { groupReleaseVariants } from "../discography/utils/releaseVariants";
+import { groupReleaseVariants } from "../[locale]/discography/utils/releaseVariants";
 import {
   COMPACT_TABLETOP_TAB_HEIGHT,
   type TabletopPanes,

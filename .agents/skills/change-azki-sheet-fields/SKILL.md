@@ -24,9 +24,9 @@ Trace the affected field through every consumer and propagate the change. Use th
 
 | Dataset               | Representative entry points and consumers                                                                                                                              |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Songs                 | `src/app/api/songs/route.tsx`, `src/app/types/song.tsx`, `src/app/hook/useSongs.tsx`, `src/app/discography/hooks/useDiscographyData.ts`                                |
-| Activities and events | `src/app/api/milestones/route.tsx`, `src/app/api/events/route.tsx`, `src/app/hook/useMilestones.tsx`, `src/app/hook/useEvents.tsx`, `src/app/activity`, `src/app/home` |
-| Stream archives       | `src/app/api/archives/route.tsx`, `src/app/stream-archives`, archive hooks, and activity aggregation                                                                   |
+| Songs                 | `src/app/api/songs/route.tsx`, `src/app/types/song.tsx`, `src/app/hook/useSongs.tsx`, `src/app/[locale]/discography/hooks/useDiscographyData.ts`                                |
+| Activities and events | `src/app/api/milestones/route.tsx`, `src/app/api/events/route.tsx`, `src/app/hook/useMilestones.tsx`, `src/app/hook/useEvents.tsx`, `src/app/[locale]/activity`, `src/app/home` |
+| Stream archives       | `src/app/api/archives/route.tsx`, `src/app/[locale]/stream-archives`, archive hooks, and activity aggregation                                                                   |
 
 These are entry points, not a complete consumer list. For example, search home, year, month, and timeline views for `place` and `place_url`. Check projected song responses such as `/api/songs/lookup` and update them only when the field belongs in that projection.
 

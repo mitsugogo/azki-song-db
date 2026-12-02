@@ -1,35 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
+import { localeHintHeader } from "@/i18n/localeHint";
 import { routing } from "@/i18n/routing";
 
 const localePattern = new RegExp(`^/(${routing.locales.join("|")})(?=/|$)`);
 
+/**
+ * Pages live under `src/app/[locale]`. Locale-prefixed URLs (`/en/...`, and
+ * `/ja/...` for compatibility) map to that segment directly, while unprefixed
+ * URLs are served as the default locale through an internal rewrite.
+ */
 export function proxy(request: NextRequest) {
-  const match = request.nextUrl.pathname.match(localePattern);
+  const { pathname } = request.nextUrl;
+  const prefixedLocale = pathname.match(localePattern)?.[1];
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(localeHintHeader, prefixedLocale ?? routing.defaultLocale);
 
-  if (!match) {
-    return NextResponse.next();
+  if (prefixedLocale) {
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  const locale = match[1];
-  const pathname = request.nextUrl.pathname.replace(localePattern, "") || "/";
   const rewriteUrl = request.nextUrl.clone();
-  const requestHeaders = new Headers(request.headers);
+  rewriteUrl.pathname = `/${routing.defaultLocale}${pathname === "/" ? "" : pathname}`;
 
-  rewriteUrl.pathname = pathname;
-  requestHeaders.set("x-locale", locale);
-
-  const response = NextResponse.rewrite(rewriteUrl, {
-    request: {
-      headers: requestHeaders,
-    },
+  return NextResponse.rewrite(rewriteUrl, {
+    request: { headers: requestHeaders },
   });
-
-  response.cookies.set("NEXT_LOCALE", locale, {
-    path: "/",
-    sameSite: "lax",
-  });
-
-  return response;
 }
 
 export const config = {

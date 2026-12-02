@@ -6,7 +6,7 @@ import { getLivePerformancePath } from "./livePaths";
 import {
   isArtTrack,
   sortReleaseVariants,
-} from "@/app/discography/utils/releaseVariants";
+} from "@/app/[locale]/discography/utils/releaseVariants";
 
 export type BestNineLiveChoice = {
   liveId: string;

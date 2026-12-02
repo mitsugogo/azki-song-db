@@ -16,11 +16,11 @@ Keep OG/X tags and images aligned across page metadata, image-generation routes,
 ## Choose the owning implementation
 
 - General text-based page images: `src/app/api/og/route.tsx`.
-- Single-song detail images: `src/app/api/og/thumb/route.tsx`, primarily used by `src/app/watch/page.tsx` and Discography song details.
+- Single-song detail images: `src/app/api/og/thumb/route.tsx`, primarily used by `src/app/[locale]/watch/page.tsx` and Discography song details.
 - Video-level images: `src/app/api/og/videothumb/route.tsx`. Distinguish multi-song stream archives from single-song videos.
 - Square images for URL-encoded playlists: `src/app/api/og/playlist/route.tsx`. Saved My Best 9 selections: `src/app/api/og/share/my-best-9-songs/route.tsx`.
 - Put changes shared by multiple routes, such as colors, fonts, normalization, backgrounds, cache headers, and detail-thumbnail dimensions, in `src/app/api/og/ogDesign.tsx`. Do not change shared design for a single-route adjustment.
-- Home metadata in `src/app/page.tsx` statically references `public/top_ogp_az.png` as `/top_ogp_az.png`. Distinguish it from dynamic `/api/og` and use actual file dimensions in metadata.
+- Home metadata in `src/app/[locale]/page.tsx` statically references `public/top_ogp_az.png` as `/top_ogp_az.png`. Distinguish it from dynamic `/api/og` and use actual file dimensions in metadata.
 
 ## Page metadata contracts
 
@@ -77,7 +77,7 @@ Keep OG/X tags and images aligned across page metadata, image-generation routes,
 Select checks for the changed scope.
 
 1. Start image-route checks with relevant cases in `src/app/api/og/__tests__/routes.test.tsx` and `src/app/api/og/__tests__/ogDesign.test.ts`.
-2. For tag changes, also test calling-page metadata: canonical, locale, shared descriptions, OG image parameters/dimensions/alt text, and X card/title/image. Entry points include `src/app/__tests__/page.test.tsx`, `src/app/watch/__tests__/page.test.tsx`, `src/app/stream-archives/__tests__/archivePageMetadata.test.ts`, and nearby metadata tests.
+2. For tag changes, also test calling-page metadata: canonical, locale, shared descriptions, OG image parameters/dimensions/alt text, and X card/title/image. Entry points include `src/app/[locale]/__tests__/page.test.tsx`, `src/app/[locale]/watch/__tests__/page.test.tsx`, `src/app/[locale]/stream-archives/__tests__/archivePageMetadata.test.ts`, and nearby metadata tests.
 3. Run formatting and diff checks only for affected files.
 
 ```sh

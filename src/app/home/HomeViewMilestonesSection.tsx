@@ -9,7 +9,7 @@ import { Link } from "../../i18n/navigation";
 import useReleaseViewCounts from "../hook/useReleaseViewCounts";
 import { useStatistics } from "../hook/useStatistics";
 import { buildViewMilestoneInfo } from "../lib/viewMilestone";
-import SongCountOverview from "../statistics/SongCountOverview";
+import SongCountOverview from "../[locale]/statistics/SongCountOverview";
 import type { Song } from "../types/song";
 import type { StatisticsItem } from "../types/statisticsItem";
 import {

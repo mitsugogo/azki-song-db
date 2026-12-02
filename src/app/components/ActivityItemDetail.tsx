@@ -32,10 +32,10 @@ import {
   resolveArchiveParticipants,
 } from "../lib/archiveParticipants";
 import type { ChannelEntry } from "../types/api/yt/channels";
-import { getArchiveTopics } from "../stream-archives/archiveTopics";
-import ArchiveParticipantList from "../stream-archives/ArchiveParticipantList";
-import TimestampComment from "../stream-archives/TimestampComment";
-import ArchiveMembersOnlyNotice from "../stream-archives/ArchiveMembersOnlyNotice";
+import { getArchiveTopics } from "../[locale]/stream-archives/archiveTopics";
+import ArchiveParticipantList from "../[locale]/stream-archives/ArchiveParticipantList";
+import TimestampComment from "../[locale]/stream-archives/TimestampComment";
+import ArchiveMembersOnlyNotice from "../[locale]/stream-archives/ArchiveMembersOnlyNotice";
 import YoutubeThumbnail from "./YoutubeThumbnail";
 import {
   SharedYouTubePlayerSlot,

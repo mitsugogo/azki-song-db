@@ -19,7 +19,7 @@ import ja from "@/messages/ja.json";
 import en from "@/messages/en.json";
 import PageNavigationLayout from "../PageNavigationLayout";
 import SitePageLayout from "../SitePageLayout";
-import Loading from "../../loading";
+import Loading from "../../[locale]/loading";
 import { ScrollToTopButton } from "../ScrollToTopButton";
 import { usePageNavigationViewport } from "../PageNavigationLayoutContext";
 

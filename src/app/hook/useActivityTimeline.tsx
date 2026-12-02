@@ -20,7 +20,7 @@ import type { AnniversaryItem } from "../types/anniversaryItem";
 import { getActivityJstDateKey } from "../lib/activityCalendar";
 import { createFirstSongsByVideoId } from "../lib/songVideoIndex";
 import { buildViewMilestoneAchievements } from "../lib/viewMilestones";
-import { isSungByAzki } from "../search/utils/azkiOnly";
+import { isSungByAzki } from "../[locale]/search/utils/azkiOnly";
 
 export type ActivityTimelineKind =
   | "song_update"

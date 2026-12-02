@@ -12,7 +12,7 @@ description: Maintain stable location IDs and registry history for the AZKi seic
 - `src/app/lib/seichiMap.ts`: KML parsing, ID resolution, compatibility aliases, and `updateSeichiMapLocationIdentityRegistry`.
 - `src/app/lib/server/seichiMapIdentityRegistry.ts`: DB-first loading, KML validation, diff generation, and version/hash-checked saves.
 - `src/app/api/admin/seichi-map/identities/route.ts`: admin `preview` and `apply`.
-- `src/app/seichi-map/SeichiMapIdentityAdmin.tsx`: diff review, apply, and post-save reload.
+- `src/app/[locale]/seichi-map/SeichiMapIdentityAdmin.tsx`: diff review, apply, and post-save reload.
 - `src/app/api/seichi-map/locations/route.ts` and `ranking/route.ts`: public data using the current registry.
 - `scripts/update-seichi-map-location-identities.mts` and `src/app/lib/seichiMapLocationIdentities.json`: bundled registry updates in the repository.
 
@@ -45,7 +45,7 @@ For parser/resolver changes, cover ID preservation across rename, coordinate and
 - Parsing and history: `src/app/lib/__tests__/seichiMap.test.ts`.
 - DB loading, diffs, conflicts, invalid KML: `src/app/lib/__tests__/seichiMapIdentityRegistry.test.ts`.
 - Authorization and requests: `src/app/api/admin/seichi-map/identities/__tests__/route.test.ts`.
-- Review, apply, and reload: `src/app/seichi-map/__tests__/SeichiMapIdentityAdmin.test.tsx`.
+- Review, apply, and reload: `src/app/[locale]/seichi-map/__tests__/SeichiMapIdentityAdmin.test.tsx`.
 - Consumers: nearby locations/ranking API tests and `seichiMapVisitorCounts.test.ts` when affected.
 
 Check focused tests, formatting, and the diff. Report the meaning of identity/history changes, whether the DB or bundled JSON changed, verification results, and unapplied or unverified work.

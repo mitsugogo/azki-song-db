@@ -2,7 +2,7 @@
 
 ## TOP and search
 
-- Keep `src/app/client.tsx` primarily as orchestration and place section behavior in `src/app/home/*`.
+- Keep `src/app/[locale]/client.tsx` primarily as orchestration and place section behavior in `src/app/home/*`.
 - `HomeHeroBackground.tsx` owns playback error/timeout detection and hides failed videos. TOP prioritizes the latest original MV until `PLAYING` confirms success, stores its ID in localStorage, and tries one other MV on failure before revealing the normal background. Unit pages retain the normal-background fallback.
 - TOP search uses a Mantine `TagsInput`. Preserve the two-step flow: confirm a token first, then empty Enter runs search. Guard Enter with `nativeEvent.isComposing` so IME conversion does not submit.
 - Release view milestones use the purpose-built `/api/stat/views/releases` plus `useReleaseViewCounts`; do not rebuild client-side `videoIds` chunking for this fixed category set.

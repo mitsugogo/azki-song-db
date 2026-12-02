@@ -21,6 +21,9 @@ const nextConfig: NextConfig = {
   },
   ...(allowedDevOrigins?.length ? { allowedDevOrigins } : {}),
   experimental: {
+    // Pages live under the `[locale]` root layout; this renders unmatched
+    // routes outside it with the site's own 404 page.
+    globalNotFound: true,
     optimizePackageImports: ["@mantine/core", "@mantine/hooks", "react-icons"],
     // Keep the Vercel Toolbar's SSE connection alive through Next's rewrite proxy.
     ...(process.env.NODE_ENV === "development"

@@ -169,7 +169,7 @@ vi.mock("../ShareModal", () => ({
   default: () => <div data-testid="share-modal" />,
 }));
 
-vi.mock("../../loading", () => ({
+vi.mock("../../[locale]/loading", () => ({
   __esModule: true,
   default: () => <div data-testid="loading" />,
 }));
