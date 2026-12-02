@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { FaYoutube } from "react-icons/fa6";
@@ -26,6 +26,21 @@ type HeaderProps = {
   withDesktopNavigation?: boolean;
 };
 
+/**
+ * Mirrors `?q=` into the header search box. Reading search params opts the
+ * nearest Suspense boundary into client rendering, so this stays in its own
+ * boundary to keep the rest of the header in prerendered HTML.
+ */
+function SearchQuerySync({ onChange }: { onChange: (query: string) => void }) {
+  const searchQuery = useSearchParams()?.get("q") ?? "";
+
+  useEffect(() => {
+    onChange(searchQuery);
+  }, [onChange, searchQuery]);
+
+  return null;
+}
+
 export function Header({
   navigation,
   withDesktopNavigation = false,
@@ -34,15 +49,9 @@ export function Header({
     useDisclosure(false);
   const { allSongs } = useSongs();
   const [searchTerm, setSearchTerm] = useState("");
-  const searchParams = useSearchParams();
   const t = useTranslations("Header");
   const router = useRouter();
   const pathname = usePathname() ?? "/";
-  const searchQuery = searchParams?.get("q") ?? "";
-
-  useEffect(() => {
-    setSearchTerm(searchQuery);
-  }, [searchQuery]);
 
   const normalizeLocalizedPath = (path: string) => {
     const segments = path.split("/").filter(Boolean);
@@ -57,6 +66,9 @@ export function Header({
   };
   return (
     <>
+      <Suspense fallback={null}>
+        <SearchQuerySync onChange={setSearchTerm} />
+      </Suspense>
       <header className="relative z-30 bg-primary-800 dark:bg-gray-800/75 text-white shadow-md backdrop-blur">
         <HeaderContent
           withDesktopNavigation={withDesktopNavigation}

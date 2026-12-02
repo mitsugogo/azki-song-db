@@ -18,15 +18,15 @@
 
 ## Main feature map
 
-- TOP: `src/app/client.tsx` orchestrates sections in `src/app/home`. Keep section logic out of the parent when practical.
-- Search/watch/player: `src/app/search`, `src/app/watch`, `src/app/components/SearchInput.tsx`, `SharedYouTubePlayer.tsx`, `MainPlayer.tsx`, `MiniPlayer.tsx`, and player hooks.
-- Discography: `src/app/discography`; category derivation is mainly in `hooks/useDiscographyData.ts` and song routing helpers.
-- Activity: canonical routes are `/activity`, `/activity/[year]`, and `/activity/[year]/[month]`; month helpers live in `src/app/activity/monthActivity.ts`.
+- TOP: `src/app/[locale]/client.tsx` orchestrates sections in `src/app/home`. Keep section logic out of the parent when practical.
+- Search/watch/player: `src/app/[locale]/search`, `src/app/[locale]/watch`, `src/app/components/SearchInput.tsx`, `SharedYouTubePlayer.tsx`, `MainPlayer.tsx`, `MiniPlayer.tsx`, and player hooks.
+- Discography: `src/app/[locale]/discography`; category derivation is mainly in `hooks/useDiscographyData.ts` and song routing helpers.
+- Activity: canonical routes are `/activity`, `/activity/[year]`, and `/activity/[year]/[month]`; month helpers live in `src/app/[locale]/activity/monthActivity.ts`.
 - Stream archives: public page is `/stream-archives`; API remains `/api/archives`.
 - User library: `src/app/context/UserLibraryContext.tsx`, `/api/library/*`, `src/app/lib/server/userLibrary.ts`, and `/playlist/shared/[id]`.
-- Seichi map: `src/app/seichi-map/client.tsx`, `/api/seichi-map/*`, `src/app/lib/seichiMap.ts`, and `src/app/lib/server/seichiMapIdentityRegistry.ts`. The registry is loaded from DB, using `seichiMapLocationIdentities.json` only before DB initialization.
+- Seichi map: `src/app/[locale]/seichi-map/client.tsx`, `/api/seichi-map/*`, `src/app/lib/seichiMap.ts`, and `src/app/lib/server/seichiMapIdentityRegistry.ts`. The registry is loaded from DB, using `seichiMapLocationIdentities.json` only before DB initialization.
 - Statistics: `/api/stat/views/*`, `src/app/api/stat/views/shared.ts`, and hooks such as `useReleaseViewCounts`.
-- OG/share: `src/app/api/og/*` and `src/app/share/*`. Treat a named excluded OG route as a hard scope boundary.
+- OG/share: `src/app/api/og/*` and `src/app/[locale]/share/*`. Treat a named excluded OG route as a hard scope boundary.
 
 ## Schema change checklist
 

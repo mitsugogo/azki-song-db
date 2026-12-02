@@ -1,6 +1,6 @@
 import type { UnitDefinition, UnitHighlightType } from "../config/units";
 import { getLocalizedUnitText } from "../config/units";
-import { getArtTrackVideoIdsHiddenWhenMusicVideoExists } from "../discography/utils/releaseVariants";
+import { getArtTrackVideoIdsHiddenWhenMusicVideoExists } from "../[locale]/discography/utils/releaseVariants";
 import type { Song } from "../types/song";
 import { getDiscographyLink } from "./song";
 import { buildWatchHref } from "./watchUrl";

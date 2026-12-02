@@ -6,10 +6,10 @@ import ja from "@/messages/ja.json";
 import en from "@/messages/en.json";
 import { baseUrl, siteConfig } from "@/app/config/siteConfig";
 import PolicyPage from "../PolicyPage";
-import { generateMetadata as termsMetadata } from "../../terms/page";
-import { generateMetadata as privacyMetadata } from "../../privacy/page";
-import { viewport as termsViewport } from "../../terms/layout";
-import { viewport as privacyViewport } from "../../privacy/layout";
+import { generateMetadata as termsMetadata } from "../../[locale]/terms/page";
+import { generateMetadata as privacyMetadata } from "../../[locale]/privacy/page";
+import { viewport as termsViewport } from "../../[locale]/terms/layout";
+import { viewport as privacyViewport } from "../../[locale]/privacy/layout";
 
 const state = vi.hoisted(() => ({ locale: "ja" as "ja" | "en" }));
 

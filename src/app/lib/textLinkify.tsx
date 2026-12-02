@@ -116,7 +116,7 @@ export const renderLinkedText = (
             hashtagPlatform === "youtube"
               ? `https://www.youtube.com/hashtag/${tag}`
               : hashtagPlatform === "self"
-                ? `/?q=${encodeURIComponent(`#${tag}`)}`
+                ? `/search?q=${encodeURIComponent(`#${tag}`)}`
                 : hashtagPlatform === "x"
                   ? `https://x.com/hashtag/${tag}`
                   : `#${tag}`;

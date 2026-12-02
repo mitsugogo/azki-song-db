@@ -1,5 +1,5 @@
 import type { ActivityTimelineItem } from "../hook/useActivityTimeline";
-import type { ActivityMonth } from "../activity/monthActivity";
+import type { ActivityMonth } from "../[locale]/activity/monthActivity";
 
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 

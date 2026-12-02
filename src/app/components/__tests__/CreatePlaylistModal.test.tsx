@@ -1,6 +1,10 @@
 import { createEvent, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderUI, resetState, state } from "../../playlist/__tests__/setup";
+import {
+  renderUI,
+  resetState,
+  state,
+} from "../../[locale]/playlist/__tests__/setup";
 import CreatePlaylistModal from "../CreatePlaylistModal";
 
 describe("CreatePlaylistModal", () => {
