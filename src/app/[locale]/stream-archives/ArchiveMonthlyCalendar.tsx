@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionIcon, Text } from "@mantine/core";
+import { ActionIcon, Switch, Text } from "@mantine/core";
 import { MonthPickerInput } from "@mantine/dates";
 import { useEffect, useMemo, useState } from "react";
 import { HiCalendar, HiChevronLeft, HiChevronRight } from "react-icons/hi";
@@ -45,6 +45,7 @@ type ArchiveMonthlyCalendarProps = {
     scheduledTime: (time: string) => string;
     empty: string;
     includeExternalChannels: string;
+    showAllInCells: string;
   };
 };
 
@@ -103,6 +104,7 @@ export default function ArchiveMonthlyCalendar({
     DEFAULT_ACTIVITY_TIMELINE_DISPLAY_FILTERS,
   );
   const [includeExternalChannels, setIncludeExternalChannels] = useState(true);
+  const [showAllInCells, setShowAllInCells] = useState(false);
 
   useEffect(() => {
     const restoreMonth = () => {
@@ -313,7 +315,16 @@ export default function ArchiveMonthlyCalendar({
         </Text>
       ) : (
         <div className="mt-4">
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-3">
+            <Switch
+              size="sm"
+              withThumbIndicator={false}
+              label={labels.showAllInCells}
+              checked={showAllInCells}
+              onChange={(event) =>
+                setShowAllInCells(event.currentTarget.checked)
+              }
+            />
             <ActivityTimelineFilterMenu
               filters={displayFilters}
               onChange={setDisplayFilters}
@@ -339,6 +350,7 @@ export default function ArchiveMonthlyCalendar({
               monthValue === todayMonth ? todayDateKey : undefined
             }
             upcomingArchiveTimeLabel={labels.scheduledTime}
+            showAllInCells={showAllInCells}
           />
         </div>
       )}
