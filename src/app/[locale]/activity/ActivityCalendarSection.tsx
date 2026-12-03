@@ -9,6 +9,7 @@ import {
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { useLocale, useTranslations } from "next-intl";
+import { HiChevronLeft } from "react-icons/hi";
 import { LuPartyPopper } from "react-icons/lu";
 import ActivityItemDetail from "../../components/ActivityItemDetail";
 import ActivityTimelineSection from "../../components/ActivityTimelineSection";
@@ -46,6 +47,7 @@ type ActivityCalendarSectionProps = {
   showDetails?: boolean;
   defaultSelectedDateKey?: string;
   upcomingArchiveTimeLabel?: (time: string) => string;
+  showAllInCells?: boolean;
 };
 
 function formatCalendarDate(dateKey: string, locale: string) {
@@ -147,6 +149,7 @@ export default function ActivityCalendarSection({
   showDetails = true,
   defaultSelectedDateKey,
   upcomingArchiveTimeLabel,
+  showAllInCells = false,
 }: ActivityCalendarSectionProps) {
   const locale = useLocale();
   const t = useTranslations("Summary");
@@ -158,6 +161,7 @@ export default function ActivityCalendarSection({
   const [drawerItem, setDrawerItem] = useState<ActivityTimelineItem | null>(
     null,
   );
+  const [drawerDateKey, setDrawerDateKey] = useState<string | null>(null);
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] =
     useDisclosure(false);
   const isDesktop = useMediaQuery("(min-width: 40em)", false);
@@ -184,9 +188,17 @@ export default function ActivityCalendarSection({
     locale.startsWith("ja") ? "ja-JP" : locale,
     { year: "numeric", month: "long" },
   ).format(new Date(activityMonth.year, activityMonth.month - 1, 1));
+  const drawerDayItems = drawerDateKey
+    ? (groupedItems.get(drawerDateKey) ?? [])
+    : [];
+  const drawerDayTitle = drawerDateKey
+    ? t("calendarSelectedDateTitle", {
+        date: formatCalendarDate(drawerDateKey, locale),
+      })
+    : "";
   const drawerTitle = drawerItem
     ? getCalendarItemTitle(drawerItem, tHome, locale)
-    : "";
+    : drawerDayTitle;
   const getItemSelectAriaLabel = (item: ActivityTimelineItem) =>
     t("calendarOpenActivityDetail", {
       title: getCalendarItemTitle(item, tHome, locale),
@@ -198,8 +210,21 @@ export default function ActivityCalendarSection({
     if (dateKey) {
       setUserSelectedDateKey(dateKey);
     }
+    setDrawerDateKey(null);
     setDrawerItem(item);
     openDrawer();
+  };
+  const handleOpenDayList = (dateKey: string) => {
+    setUserSelectedDateKey(dateKey);
+    setDrawerItem(null);
+    setDrawerDateKey(dateKey);
+    openDrawer();
+  };
+  const handleSelectDayListItem = (item: ActivityTimelineItem) => {
+    setDrawerItem(item);
+  };
+  const handleBackToDayList = () => {
+    setDrawerItem(null);
   };
 
   return (
@@ -257,10 +282,19 @@ export default function ActivityCalendarSection({
                     );
                     const isSelected = day.dateKey === selectedDateKey;
                     const { thumbnailItems, textItems, remainingCount } =
-                      getActivityCalendarCellPreview(
-                        dayItems,
-                        CALENDAR_ITEM_LIMIT,
-                      );
+                      showAllInCells
+                        ? getActivityCalendarCellPreview(
+                            dayItems,
+                            Number.POSITIVE_INFINITY,
+                            Number.POSITIVE_INFINITY,
+                          )
+                        : getActivityCalendarCellPreview(
+                            dayItems,
+                            CALENDAR_ITEM_LIMIT,
+                          );
+                    const desktopOnlyClass = showAllInCells
+                      ? ""
+                      : "hidden sm:block";
                     const anniversaryTextItems = textItems.filter(
                       (item) => item.kind === "anniversary",
                     );
@@ -307,7 +341,13 @@ export default function ActivityCalendarSection({
                             })}
                             aria-pressed={isSelected}
                             disabled={isLoading}
-                            onClick={() => setUserSelectedDateKey(day.dateKey)}
+                            onClick={() => {
+                              if (!showDetails && dayItems.length > 0) {
+                                handleOpenDayList(day.dateKey);
+                                return;
+                              }
+                              setUserSelectedDateKey(day.dateKey);
+                            }}
                           />
                           <div className="pointer-events-none relative z-10 flex min-h-16 w-full min-w-0 flex-col p-1 text-left sm:min-h-36 sm:p-2">
                             <span
@@ -332,7 +372,9 @@ export default function ActivityCalendarSection({
                             ) : (
                               <>
                                 <div className="mt-1 w-full min-w-0 space-y-1">
-                                  <div className="hidden space-y-1 sm:block">
+                                  <div
+                                    className={`space-y-1 ${desktopOnlyClass}`}
+                                  >
                                     {anniversaryTextItems.map(
                                       renderTextPreview,
                                     )}
@@ -340,7 +382,8 @@ export default function ActivityCalendarSection({
                                   {thumbnailItems.length > 0 ? (
                                     <div
                                       className={`grid w-full gap-1 ${
-                                        thumbnailItems.length === 1
+                                        thumbnailItems.length === 1 ||
+                                        showAllInCells
                                           ? "grid-cols-1"
                                           : "grid-cols-1 sm:grid-cols-2"
                                       }`}
@@ -375,7 +418,7 @@ export default function ActivityCalendarSection({
                                           <UnstyledButton
                                             key={item.id}
                                             type="button"
-                                            className={`pointer-events-auto w-full min-w-0 rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${index > 0 ? "hidden sm:block" : ""}`}
+                                            className={`pointer-events-auto w-full min-w-0 rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${index > 0 ? desktopOnlyClass : ""}`}
                                             data-testid="activity-calendar-thumbnail"
                                             data-video-id={item.videoId}
                                             title={title}
@@ -420,19 +463,37 @@ export default function ActivityCalendarSection({
                                       })}
                                     </div>
                                   ) : null}
-                                  <div className="hidden space-y-1 sm:block">
+                                  <div
+                                    className={`space-y-1 ${desktopOnlyClass}`}
+                                  >
                                     {otherTextItems.map(renderTextPreview)}
                                     {remainingCount > 0 ? (
-                                      <div className="px-1 text-[0.7rem] font-medium text-gray-500 dark:text-gray-400">
+                                      <UnstyledButton
+                                        type="button"
+                                        className="pointer-events-auto rounded px-1 text-[0.7rem] font-medium text-gray-500 underline-offset-2 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:text-gray-400"
+                                        data-testid="activity-calendar-more"
+                                        aria-label={t(
+                                          "calendarShowAllDayActivities",
+                                          {
+                                            date: formatCalendarDate(
+                                              day.dateKey,
+                                              locale,
+                                            ),
+                                          },
+                                        )}
+                                        onClick={() =>
+                                          handleOpenDayList(day.dateKey)
+                                        }
+                                      >
                                         {t("calendarMoreItems", {
                                           count: remainingCount,
                                         })}
-                                      </div>
+                                      </UnstyledButton>
                                     ) : null}
                                   </div>
                                 </div>
 
-                                {dayItems.length > 0 ? (
+                                {dayItems.length > 0 && !showAllInCells ? (
                                   <div className="mt-auto flex w-full items-center justify-between gap-1 px-0.5 pb-0.5 sm:hidden">
                                     <span
                                       className="flex min-w-0 flex-wrap gap-0.5"
@@ -519,10 +580,30 @@ export default function ActivityCalendarSection({
       <Drawer
         opened={drawerOpened}
         onClose={closeDrawer}
-        onExitTransitionEnd={() => setDrawerItem(null)}
+        onExitTransitionEnd={() => {
+          setDrawerItem(null);
+          setDrawerDateKey(null);
+        }}
         position="right"
         size="lg"
-        title={<VisuallyHidden>{drawerTitle}</VisuallyHidden>}
+        title={
+          drawerDateKey && !drawerItem ? (
+            <span className="text-base font-bold">{drawerTitle}</span>
+          ) : drawerDateKey ? (
+            <UnstyledButton
+              type="button"
+              className="flex items-center gap-1 rounded text-sm font-medium text-gray-600 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary dark:text-gray-300"
+              data-testid="activity-day-list-back"
+              onClick={handleBackToDayList}
+            >
+              <HiChevronLeft aria-hidden="true" />
+              {t("calendarBackToDayList")}
+              <VisuallyHidden>{drawerTitle}</VisuallyHidden>
+            </UnstyledButton>
+          ) : (
+            <VisuallyHidden>{drawerTitle}</VisuallyHidden>
+          )
+        }
         closeButtonProps={{
           "aria-label": t("calendarActivityDetailClose"),
         }}
@@ -541,6 +622,25 @@ export default function ActivityCalendarSection({
               item={drawerItem}
               channels={channels}
               active={drawerOpened}
+            />
+          </div>
+        ) : drawerDateKey ? (
+          <div
+            className="px-4 pb-4"
+            data-testid="activity-day-list"
+            data-date={drawerDateKey}
+          >
+            <ActivityTimelineSection
+              items={drawerDayItems}
+              isLoading={false}
+              isViewMilestonesLoading={isViewMilestonesLoading}
+              shouldLoadViewStatistics
+              channels={channels}
+              showTitle={false}
+              showFilter={false}
+              className="mt-0"
+              onItemSelect={handleSelectDayListItem}
+              getItemSelectAriaLabel={getItemSelectAriaLabel}
             />
           </div>
         ) : null}

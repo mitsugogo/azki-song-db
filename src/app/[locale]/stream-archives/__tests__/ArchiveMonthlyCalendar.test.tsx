@@ -77,6 +77,7 @@ const renderCalendar = () =>
           scheduledTime: (time) => `配信予定 ${time}`,
           empty: "データなし",
           includeExternalChannels: "他のチャンネルも含む",
+          showAllInCells: "すべて表示",
         }}
       />
     </MantineProvider>,
@@ -185,6 +186,7 @@ describe("ArchiveMonthlyCalendar", () => {
             scheduledTime: (time) => `配信予定 ${time}`,
             empty: "データなし",
             includeExternalChannels: "他のチャンネルも含む",
+            showAllInCells: "すべて表示",
           }}
         />
       </MantineProvider>,
@@ -314,6 +316,7 @@ describe("ArchiveMonthlyCalendar", () => {
               scheduledTime: (time) => `配信予定 ${time}`,
               empty: "データなし",
               includeExternalChannels: "他のチャンネルも含む",
+              showAllInCells: "すべて表示",
             }}
           />
         </MantineProvider>,
@@ -370,6 +373,7 @@ describe("ArchiveMonthlyCalendar", () => {
             scheduledTime: (time) => `配信予定 ${time}`,
             empty: "データなし",
             includeExternalChannels: "他のチャンネルも含む",
+            showAllInCells: "すべて表示",
           }}
         />
       </MantineProvider>,
@@ -474,5 +478,124 @@ describe("ArchiveMonthlyCalendar", () => {
       container.querySelector('button[data-date="2026-01-15"]'),
     ).toHaveAttribute("aria-pressed", "true");
     expect(window.location.search).toBe("");
+  });
+
+  describe("busy days", () => {
+    const busyArchives = Array.from({ length: 5 }, (_, index) => ({
+      sequence: index + 1,
+      topic: "雑談",
+      title: `混雑日の配信${index + 1}`,
+      video_id: `busy-video-${index + 1}`,
+      channel_id: "channel-1",
+      video_url: `https://www.youtube.com/watch?v=busy-video-${index + 1}`,
+      video_duration: "PT1H",
+      description: "",
+      published_at: `2026-01-10T0${index}:00:00.000Z`,
+      stream_started_at: `2026-01-10T0${index}:00:00.000Z`,
+      timestamp_comment: "",
+      member_only: false,
+      participantEntries: [],
+    }));
+    const renderBusyCalendar = () =>
+      render(
+        <MantineProvider>
+          <ArchiveMonthlyCalendar
+            days={
+              new Map([
+                [
+                  "2026-01-10",
+                  {
+                    dateKey: "2026-01-10",
+                    streamCount: busyArchives.length,
+                    totalDurationSeconds: 0,
+                    items: busyArchives,
+                  },
+                ],
+              ])
+            }
+            archives={busyArchives}
+            latestMonth="2026-01"
+            locale="ja"
+            songs={[]}
+            channels={[]}
+            labels={{
+              title: "月間カレンダー",
+              subtitle: "日ごとの配信",
+              monthLabel: "表示月",
+              previousMonth: "前月を表示",
+              nextMonth: "次月を表示",
+              scheduledTime: (time) => `配信予定 ${time}`,
+              empty: "データなし",
+              includeExternalChannels: "他のチャンネルも含む",
+              showAllInCells: "すべて表示",
+            }}
+          />
+        </MantineProvider>,
+      );
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-01-15T03:00:00.000Z"));
+    });
+
+    it("opens every activity of the day in a drawer and returns from details", async () => {
+      const { container } = renderBusyCalendar();
+      const cell = container.querySelector(
+        '[data-date-cell="2026-01-10"]',
+      ) as HTMLElement;
+      expect(
+        within(cell).getAllByTestId("activity-calendar-thumbnail"),
+      ).toHaveLength(2);
+
+      fireEvent.click(within(cell).getByTestId("activity-calendar-more"));
+      const dayList = await screen.findByTestId("activity-day-list");
+      for (const archive of busyArchives) {
+        expect(within(dayList).getByText(archive.title)).toBeInTheDocument();
+      }
+
+      fireEvent.click(within(dayList).getByText("混雑日の配信5"));
+      expect(
+        await screen.findByTestId("activity-detail-content"),
+      ).toHaveAttribute(
+        "data-activity-id",
+        "archive-busy-video-5-2026-01-10T04:00:00.000Z",
+      );
+
+      fireEvent.click(screen.getByTestId("activity-day-list-back"));
+      expect(await screen.findByTestId("activity-day-list")).toHaveAttribute(
+        "data-date",
+        "2026-01-10",
+      );
+      expect(
+        screen.queryByTestId("activity-detail-content"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("opens the day list when the date cell is clicked", async () => {
+      const { container } = renderBusyCalendar();
+      fireEvent.click(
+        container.querySelector('button[data-date="2026-01-10"]')!,
+      );
+      const dayList = await screen.findByTestId("activity-day-list");
+      expect(within(dayList).getByText("混雑日の配信1")).toBeInTheDocument();
+    });
+
+    it("shows every activity inside the cell when the switch is on", () => {
+      const { container } = renderBusyCalendar();
+      fireEvent.click(screen.getByRole("switch", { name: "すべて表示" }));
+      const cell = container.querySelector(
+        '[data-date-cell="2026-01-10"]',
+      ) as HTMLElement;
+      const thumbnails = within(cell).getAllByTestId(
+        "activity-calendar-thumbnail",
+      );
+      expect(thumbnails).toHaveLength(busyArchives.length);
+      for (const thumbnail of thumbnails) {
+        expect(thumbnail.className).not.toContain("hidden");
+      }
+      expect(
+        within(cell).queryByTestId("activity-calendar-more"),
+      ).not.toBeInTheDocument();
+    });
   });
 });

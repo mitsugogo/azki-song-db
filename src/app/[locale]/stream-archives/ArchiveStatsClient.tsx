@@ -285,6 +285,7 @@ export default function ArchiveStatsClient() {
                 includeExternalChannels: t(
                   "monthlyCalendarIncludeExternalChannels",
                 ),
+                showAllInCells: t("monthlyCalendarShowAllInCells"),
               }}
             />
 
