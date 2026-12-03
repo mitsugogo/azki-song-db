@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.54.0](https://github.com/mitsugogo/azki-song-db/compare/v2.53.1...v2.54.0) (2026-12-03)
+
+### Features
+
+* 配信アーカイブのカレンダーで1日の全件を確認できるようにする ([d80760e](https://github.com/mitsugogo/azki-song-db/commit/d80760ed88a5c4469795eb21bffa9b478d79ccbd))
+
 ## [2.53.1](https://github.com/mitsugogo/azki-song-db/compare/v2.53.0...v2.53.1) (2026-12-02)
 
 ### Bug Fixes
