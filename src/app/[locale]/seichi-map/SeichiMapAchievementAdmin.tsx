@@ -36,8 +36,8 @@ const KNOWN_ERROR_CODES: SeichiMapAchievementErrorCode[] = [
 ];
 
 export function SeichiMapAchievementAdmin() {
-  const { enabled } = useAdminMode();
-  return enabled ? <EnabledAchievementAdmin /> : null;
+  const { seichiMapEnabled } = useAdminMode();
+  return seichiMapEnabled ? <EnabledAchievementAdmin /> : null;
 }
 
 function EnabledAchievementAdmin() {

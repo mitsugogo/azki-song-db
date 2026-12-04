@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getAdminSession, preview, sync } = vi.hoisted(() => ({
-  getAdminSession: vi.fn(),
+const { getSeichiMapAdminSession, preview, sync } = vi.hoisted(() => ({
+  getSeichiMapAdminSession: vi.fn(),
   preview: vi.fn(),
   sync: vi.fn(),
 }));
-vi.mock("@/app/lib/admin", () => ({ getAdminSession }));
+vi.mock("@/app/lib/admin", () => ({ getSeichiMapAdminSession }));
 vi.mock("@/app/lib/server/seichiMapAchievements", () => ({
   previewSeichiMapAchievementSync: preview,
   syncSeichiMapAchievementLocations: sync,
@@ -38,13 +38,13 @@ const request = (
 describe("POST /api/admin/seichi-map/achievements", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    getAdminSession.mockResolvedValue({ user: { id: "admin" } });
+    getSeichiMapAdminSession.mockResolvedValue({ user: { id: "admin" } });
     preview.mockResolvedValue({ locationCount: 10 });
     sync.mockResolvedValue({ version: 2 });
   });
 
   it("非管理者や別オリジンからは同期できない", async () => {
-    getAdminSession.mockResolvedValueOnce(null);
+    getSeichiMapAdminSession.mockResolvedValueOnce(null);
     expect((await POST(request({ action: "sync" }))).status).toBe(403);
     expect(
       (await POST(request({ action: "sync" }, "https://evil.example"))).status,
