@@ -652,7 +652,7 @@
       "description": "AZKi聖地マップの訪問ログとコンプリート率"
     },
     "seichiMapRanking": {
-      "description": "訪問者が多い場所と訪問数が多い開拓者のランキング"
+      "description": "訪問数・バッジのレベル・都道府県で並べた開拓者と、訪問者が多い場所、獲得者が少ないバッジのランキング"
     },
     "seichiMapCompleteShared": {
       "title": "聖地マップ",
@@ -1812,15 +1812,19 @@
     "home": "HOME",
     "map": "聖地マップ",
     "title": "聖地マップランキング",
-    "description": "訪問者が多い場所と、訪問数が多い開拓者のランキングです。",
+    "description": "聖地マップの訪問数やレベルに応じたランキングです",
     "loading": "ランキングを読み込み中...",
     "error": "ランキングの取得に失敗しました。",
     "anonymousVisitor": "通りすがりの開拓者（ニックネーム非公開）",
     "backToMap": "地図に戻る",
     "showMore": "さらに表示",
     "tabs": {
-      "visitors": "開拓者",
-      "locations": "場所"
+      "visits": "訪問数",
+      "level": "レベル",
+      "badges": "バッジ数",
+      "prefectures": "都道府県",
+      "locations": "場所",
+      "rare": "レアなバッジ"
     },
     "locations": {
       "title": "訪問者が多い場所",
@@ -1835,6 +1839,27 @@
       "unit": "件",
       "selfRank": "あなた: {rank}位",
       "empty": "訪問記録はまだありません。"
+    },
+    "level": {
+      "title": "レベルが高い開拓者",
+      "unit": "pt",
+      "empty": "バッジを獲得した開拓者はまだいません。"
+    },
+    "badges": {
+      "title": "バッジを多く持つ開拓者",
+      "unit": "個",
+      "empty": "バッジを獲得した開拓者はまだいません。"
+    },
+    "prefectures": {
+      "title": "多くの都道府県を訪れた開拓者",
+      "unit": "都道府県",
+      "empty": "訪問記録はまだありません。"
+    },
+    "rare": {
+      "title": "獲得者が少ないバッジ",
+      "unit": "人",
+      "earned": "獲得済",
+      "empty": "獲得されたバッジはまだありません。"
     }
   },
   "Statistics": {

@@ -110,6 +110,41 @@ export type SeichiMapRankingBadge = {
   title: SeichiMapAchievementTitle | null;
 };
 
+/** 「獲得者が少ないバッジ」のランキングの1行（1グレード） */
+export type SeichiMapRareBadgeRankingItem = {
+  achievementId: string;
+  name: SeichiMapLocalizedText;
+  metric: SeichiMapAchievementMetricName;
+  level: number;
+  thresholdType: SeichiMapAchievementThresholdTypeName;
+  thresholdValue: number;
+  rarity: SeichiMapAchievementRarityName;
+  holderCount: number;
+  holderRate: number | null;
+  /** ログイン中の本人が持っているか */
+  isEarned: boolean;
+  /** そのバッジの対象地点で絞り込んだ聖地マップ。絞り込めないバッジは null */
+  seichiMapUrl: string | null;
+};
+
+/** バッジ系ランキングに並ぶ開拓者 */
+export type SeichiMapBadgeRankingPlayer = {
+  nickname: string | null;
+  value: number;
+  achievement: SeichiMapRankingBadge | null;
+  rarityCounts: Record<SeichiMapAchievementRarityName, number> | null;
+  isSelf: boolean;
+  sharedMapUrl: string | null;
+};
+
+export type SeichiMapBadgeRankingsResponse = {
+  ready: boolean;
+  level: SeichiMapBadgeRankingPlayer[];
+  badges: SeichiMapBadgeRankingPlayer[];
+  prefectures: SeichiMapBadgeRankingPlayer[];
+  rare: SeichiMapRareBadgeRankingItem[];
+};
+
 export type SeichiMapAchievementsResponse = {
   ready: boolean;
   profile: SeichiMapAchievementProfile | null;

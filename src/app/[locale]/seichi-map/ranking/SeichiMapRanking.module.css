@@ -82,3 +82,37 @@
   flex: 0 0 16px;
   color: var(--mantine-color-dimmed);
 }
+
+/* 獲得数のランキングで、名前の下に並べるレア度ごとの数 */
+.rarityCounts {
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.rarityCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 一覧は長い行を読みやすい幅に収める */
+.content {
+  max-width: 760px;
+}
+
+/* タブは折り返さず、はみ出した分は横にスクロールする */
+.tabList {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tabList::-webkit-scrollbar {
+  display: none;
+}
+
+.tabList > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

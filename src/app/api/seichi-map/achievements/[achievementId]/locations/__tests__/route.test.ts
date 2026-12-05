@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { loadTargetsMock } = vi.hoisted(() => ({ loadTargetsMock: vi.fn() }));
 
 vi.mock("@/app/lib/server/seichiMapAchievements", () => ({
-  loadSeichiMapAchievementTargetLocationIds: loadTargetsMock,
+  loadSeichiMapAchievementTarget: loadTargetsMock,
 }));
 
 import { GET } from "../route";
@@ -18,14 +18,19 @@ describe("seichi-map achievement target locations route", () => {
     vi.clearAllMocks();
   });
 
-  it("対象地点の ID を返す", async () => {
-    loadTargetsMock.mockResolvedValue(["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"]);
+  it("対象地点の ID とバッジの情報を返す", async () => {
+    const achievement = { id: "rail", name: { ja: "鉄道", en: null } };
+    loadTargetsMock.mockResolvedValue({
+      locationIds: ["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"],
+      achievement,
+    });
 
     const response = await call("rail");
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       locationIds: ["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"],
+      achievement,
     });
     expect(loadTargetsMock).toHaveBeenCalledWith("rail");
     expect(response.headers.get("Cache-Control")).toBe("no-store");

@@ -164,11 +164,13 @@ import type {
 } from "../../types/seichiMapAchievements";
 import { pickSeichiMapLocalizedText } from "./achievementText";
 import {
+  canFilterSeichiMapByAchievement,
   getNextSeichiMapAchievementTier,
   getSeichiMapAchievementDisplayTier,
   listSeichiMapFilterableAchievements,
 } from "./achievementTargets";
 import { SeichiMapBadgeFilterBar } from "./SeichiMapBadgeFilterBar";
+import { fetchSeichiMapBadgeTarget, removeBadgeFromUrl } from "./badgeTarget";
 import { SeichiMapBadgeFilterPicker } from "./SeichiMapBadgeFilterPicker";
 import { SeichiMapSearchInput } from "./SeichiMapSearchInput";
 import { SeichiMapLoadMoreSentinel } from "./SeichiMapLoadMoreSentinel";
@@ -240,6 +242,8 @@ type Props = {
   isSignedIn: boolean;
   initialLocationId?: string | null;
   initialShareId?: string | null;
+  /** ランキングなどから開いたときに、最初に絞り込むバッジ */
+  initialBadgeId?: string | null;
 };
 
 type GoogleLatLngLike = {
@@ -1369,6 +1373,7 @@ const syncMapViewportToUrl = (
 export default function SeichiMapCompleteClient({
   initialLocationId,
   initialShareId,
+  initialBadgeId,
   isSignedIn,
 }: Props) {
   const t = useTranslations("SeichiMapComplete");
@@ -1787,19 +1792,19 @@ export default function SeichiMapCompleteClient({
     saveSeichiMapVisitFilter(window.localStorage, filter);
   }, []);
 
-  const clearBadgeFilter = useCallback(() => setBadgeFilter(null), []);
+  const clearBadgeFilter = useCallback(() => {
+    setBadgeFilter(null);
+    // ランキングから ?badge= 付きで開いた場合も、解除したら再読み込みで戻らないようにする
+    removeBadgeFromUrl();
+  }, []);
 
   const startBadgeFilter = useCallback(
     async (achievement: SeichiMapAchievementView) => {
       setBadgeFilter({ achievement, locationIds: null });
       try {
-        const response = await fetch(
-          `/api/seichi-map/achievements/${encodeURIComponent(achievement.id)}/locations`,
-          { cache: "no-store" },
-        );
-        if (!response.ok) throw new Error("Failed to load target locations");
-        const payload = (await response.json()) as { locationIds?: string[] };
-        const ids = new Set(payload.locationIds ?? []);
+        const target = await fetchSeichiMapBadgeTarget(achievement.id);
+        if (!target) throw new Error("Failed to load target locations");
+        const ids = new Set(target.locationIds);
         // 取得中に別のバッジへ切り替えたり解除したりしていたら、結果は捨てる
         setBadgeFilter((current) =>
           current?.achievement.id === achievement.id
@@ -1830,6 +1835,44 @@ export default function SeichiMapCompleteClient({
     },
     [startBadgeFilter],
   );
+
+  // ランキングから ?badge= 付きで開いたら、地図と地点の用意ができてから一度だけ絞り込む。
+  // 共有マップでは持ち主の地図を見せるため使わない
+  const appliedInitialBadgeIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialBadgeId || isSharedView || !mapReady || locationsLoading) {
+      return;
+    }
+    if (appliedInitialBadgeIdRef.current === initialBadgeId) return;
+    appliedInitialBadgeIdRef.current = initialBadgeId;
+    void (async () => {
+      try {
+        const target = await fetchSeichiMapBadgeTarget(initialBadgeId);
+        if (!target || !canFilterSeichiMapByAchievement(target.achievement)) {
+          // 絞り込めないバッジなら、普通の地図のまま開く
+          removeBadgeFromUrl();
+          return;
+        }
+        setShowBadgePicker(false);
+        setListMode("locations");
+        setSheetSnap("peek");
+        // 読み込み中にほかのバッジで絞り込んでいたら、そちらを優先する
+        setBadgeFilter(
+          (current) =>
+            current ?? {
+              achievement: target.achievement,
+              locationIds: new Set(target.locationIds),
+            },
+        );
+      } catch (error) {
+        console.error(error);
+        notifications.show({
+          color: "red",
+          message: t("badgeFilter.loadFailed"),
+        });
+      }
+    })();
+  }, [initialBadgeId, isSharedView, locationsLoading, mapReady, t]);
 
   useEffect(() => {
     try {
@@ -4262,6 +4305,7 @@ export default function SeichiMapCompleteClient({
         done={badgeCompletion?.done ?? 0}
         total={badgeCompletion?.total ?? 0}
         nextTierPercent={badgeNextTierPercent}
+        showProgress={canViewVisitedList}
         unvisited={
           canViewVisitedList
             ? {

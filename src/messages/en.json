@@ -654,7 +654,7 @@
       "description": "Record your visits and completion rate of the AZKi Seichi Map."
     },
     "seichiMapRanking": {
-      "description": "Rankings of the most-visited locations and explorers with the most visits"
+      "description": "Rankings of pioneers by visits, badge level, and prefectures, plus the most visited locations and the rarest badges"
     },
     "seichiMapCompleteShared": {
       "title": "Seichi Map",
@@ -1818,15 +1818,19 @@
     "home": "Home",
     "map": "Seichi Map",
     "title": "Seichi Map Rankings",
-    "description": "Rankings for the most visited locations and pioneers with the most visits.",
+    "description": "Rankings based on Seichi Map visits and levels.",
     "loading": "Loading rankings...",
     "error": "Failed to load rankings.",
     "anonymousVisitor": "Passerby Pioneer (nickname private)",
     "backToMap": "Back to map",
     "showMore": "Show more",
     "tabs": {
-      "visitors": "Pioneers",
-      "locations": "Locations"
+      "visits": "Visits",
+      "level": "Level",
+      "badges": "Badges",
+      "prefectures": "Prefectures",
+      "locations": "Locations",
+      "rare": "Rare Badges"
     },
     "locations": {
       "title": "Most Visited Locations",
@@ -1841,6 +1845,27 @@
       "unit": "visits",
       "selfRank": "You: #{rank}",
       "empty": "No visits have been recorded yet."
+    },
+    "level": {
+      "title": "Highest-Level Pioneers",
+      "unit": "pt",
+      "empty": "No pioneers have earned badges yet."
+    },
+    "badges": {
+      "title": "Pioneers with the Most Badges",
+      "unit": "badges",
+      "empty": "No pioneers have earned badges yet."
+    },
+    "prefectures": {
+      "title": "Pioneers Who Visited the Most Prefectures",
+      "unit": "prefectures",
+      "empty": "No visits have been recorded yet."
+    },
+    "rare": {
+      "title": "Rarest Badges",
+      "unit": "holders",
+      "earned": "Earned",
+      "empty": "No badges have been earned yet."
     }
   },
   "Statistics": {

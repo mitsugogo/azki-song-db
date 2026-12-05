@@ -25,6 +25,8 @@ type Props = {
   total: number;
   /** 次のグレードに届く位置（0〜100）。目盛りを出さないときは null */
   nextTierPercent: number | null;
+  /** 進捗（件数とバー）を出すか。訪問状況を見られないときは false にし、取得中の表示だけ残す */
+  showProgress?: boolean;
   /** 未訪問だけに絞るトグル。訪問状況を見られないときは省略 */
   unvisited?: {
     label: string;
@@ -48,6 +50,7 @@ export function SeichiMapBadgeFilterBar({
   done,
   total,
   nextTierPercent,
+  showProgress = true,
   unvisited,
   clearLabel,
   onClear,
@@ -83,11 +86,11 @@ export function SeichiMapBadgeFilterBar({
         </Text>
         {loading ? (
           <Loader size={14} color={color} />
-        ) : (
+        ) : showProgress ? (
           <Text size="xs" fw={700} style={{ whiteSpace: "nowrap" }}>
             {done} / {total}
           </Text>
-        )}
+        ) : null}
         {unvisited ? (
           <Button
             size="compact-xs"
@@ -103,33 +106,35 @@ export function SeichiMapBadgeFilterBar({
         {trailing}
         <CloseButton size="sm" aria-label={clearLabel} onClick={onClear} />
       </Group>
-      <Box pos="relative" mt={4}>
-        <Progress
-          value={loading ? 100 : percent}
-          striped={loading}
-          animated={loading}
-          color={loading ? "gray" : "pink"}
-          radius="xl"
-          size={6}
-          aria-hidden="true"
-        />
-        {!loading && nextTierPercent !== null ? (
-          <Box
-            data-testid="seichi-map-badge-next-tier"
+      {loading || showProgress ? (
+        <Box pos="relative" mt={4}>
+          <Progress
+            value={loading ? 100 : percent}
+            striped={loading}
+            animated={loading}
+            color={loading ? "gray" : "pink"}
+            radius="xl"
+            size={6}
             aria-hidden="true"
-            pos="absolute"
-            top={-3}
-            h={12}
-            w={3}
-            style={{
-              left: `calc(${Math.min(100, Math.max(0, nextTierPercent))}% - 1.5px)`,
-              borderRadius: 2,
-              background: `var(--mantine-color-${color}-filled)`,
-              boxShadow: "0 0 0 1px var(--mantine-color-body)",
-            }}
           />
-        ) : null}
-      </Box>
+          {!loading && nextTierPercent !== null ? (
+            <Box
+              data-testid="seichi-map-badge-next-tier"
+              aria-hidden="true"
+              pos="absolute"
+              top={-3}
+              h={12}
+              w={3}
+              style={{
+                left: `calc(${Math.min(100, Math.max(0, nextTierPercent))}% - 1.5px)`,
+                borderRadius: 2,
+                background: `var(--mantine-color-${color}-filled)`,
+                boxShadow: "0 0 0 1px var(--mantine-color-body)",
+              }}
+            />
+          ) : null}
+        </Box>
+      ) : null}
     </Paper>
   );
 }

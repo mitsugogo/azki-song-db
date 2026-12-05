@@ -40,7 +40,8 @@ import {
   backfillSeichiMapUserAchievements,
   computeSeichiMapAchievementSyncHash,
   evaluateSeichiMapUserAchievements,
-  loadSeichiMapAchievementTargetLocationIds,
+  loadSeichiMapAchievementTarget,
+  loadSeichiMapBadgeRankings,
   loadSeichiMapUserAchievementSummary,
   loadSeichiMapRankingBadges,
   loadSharedSeichiMapAchievementSummary,
@@ -226,23 +227,50 @@ describe("seichi map achievements server", () => {
 
   describe("バッジの対象地点", () => {
     it("達成条件の対象になっている地点の ID だけを返す", async () => {
-      expect(await loadSeichiMapAchievementTargetLocationIds("layer")).toEqual([
-        LOCATION_A,
-      ]);
       expect(
-        (await loadSeichiMapAchievementTargetLocationIds("all"))?.sort(),
+        (await loadSeichiMapAchievementTarget("layer"))?.locationIds,
+      ).toEqual([LOCATION_A]);
+      expect(
+        (await loadSeichiMapAchievementTarget("all"))?.locationIds.sort(),
       ).toEqual([LOCATION_A, LOCATION_B]);
     });
 
-    it("存在しないバッジは null", async () => {
+    it("ログインしていなくても見られるバッジの情報を一緒に返す", async () => {
+      const target = await loadSeichiMapAchievementTarget("layer");
+
+      expect(target?.locationIds).toEqual([LOCATION_A]);
+      expect(target?.achievement).toEqual({
+        id: "layer",
+        name: { ja: "バッジlayer", en: null },
+        description: null,
+        metric: "LOCATION_COUNT",
+        progressCount: 0,
+        denominator: 1,
+        targetsAll: false,
+        tiers: [
+          {
+            level: 1,
+            thresholdType: "PERCENT",
+            thresholdValue: 100,
+            rarity: "UR",
+            requiredCount: 1,
+            achievedAt: null,
+            holderRate: null,
+          },
+        ],
+      });
       expect(
-        await loadSeichiMapAchievementTargetLocationIds("missing"),
-      ).toBeNull();
+        (await loadSeichiMapAchievementTarget("all"))?.achievement.targetsAll,
+      ).toBe(true);
+    });
+
+    it("存在しないバッジは null", async () => {
+      expect(await loadSeichiMapAchievementTarget("missing")).toBeNull();
     });
 
     it("同期前は null", async () => {
       db.seichiMapAchievementSyncState.findUnique.mockResolvedValue(null);
-      expect(await loadSeichiMapAchievementTargetLocationIds("all")).toBeNull();
+      expect(await loadSeichiMapAchievementTarget("all")).toBeNull();
     });
   });
 
@@ -459,6 +487,151 @@ describe("seichi map achievements server", () => {
     });
     expect(badges.has("user-3")).toBe(false);
     await expect(loadSeichiMapRankingBadges([])).resolves.toEqual(new Map());
+  });
+
+  describe("バッジ系のランキング", () => {
+    const award = (userId: string, achievementId: string, level: number) => ({
+      userId,
+      achievementId,
+      level,
+      achievedAt: new Date("2026-11-01T00:00:00Z"),
+    });
+
+    beforeEach(() => {
+      // all の L3（全制覇）は L2 と同じ2件で達成になるので、L2 はまとめられて隠れる
+      db.seichiMapAchievement.findMany.mockResolvedValue([
+        achievementRecord(
+          "all",
+          [],
+          [
+            { level: 1, thresholdType: "COUNT", thresholdValue: 1 },
+            {
+              level: 2,
+              thresholdType: "COUNT",
+              thresholdValue: 2,
+              rarity: "R",
+            },
+            {
+              level: 3,
+              thresholdType: "PERCENT",
+              thresholdValue: 100,
+              rarity: "SSR",
+            },
+          ],
+        ),
+        achievementRecord(
+          "layer",
+          [{ layers: ["ホロメンマップ"] }],
+          [
+            {
+              level: 1,
+              thresholdType: "PERCENT",
+              thresholdValue: 100,
+              rarity: "UR",
+            },
+          ],
+        ),
+      ]);
+      db.$queryRaw.mockResolvedValue([
+        { userId: "user-1", locationId: LOCATION_A },
+        { userId: "user-1", locationId: LOCATION_B },
+        { userId: "user-2", locationId: LOCATION_B },
+        { userId: "user-3", locationId: LOCATION_A },
+        { userId: "user-3", locationId: "cccccccccccccccc" },
+      ]);
+      db.seichiMapUserAchievement.groupBy.mockResolvedValue([
+        { achievementId: "all", level: 1, _count: { _all: 2 } },
+        { achievementId: "all", level: 2, _count: { _all: 1 } },
+        { achievementId: "all", level: 3, _count: { _all: 1 } },
+        { achievementId: "layer", level: 1, _count: { _all: 1 } },
+        { achievementId: "gone", level: 1, _count: { _all: 1 } },
+      ]);
+      userCountMock.mockResolvedValue(4);
+      db.seichiMapUserAchievement.findMany.mockResolvedValue([
+        award("user-1", "all", 1),
+        award("user-1", "all", 2),
+        award("user-1", "all", 3),
+        award("user-1", "layer", 1),
+        award("user-2", "all", 1),
+        // 無効になったバッジはポイントにも獲得数にも数えない
+        award("user-2", "gone", 1),
+      ]);
+      db.seichiMapUserTitle.findMany.mockResolvedValue([]);
+    });
+
+    it("プレイヤーカードと同じポイントと獲得数で並べる", async () => {
+      const rankings = await loadSeichiMapBadgeRankings(null);
+
+      expect(rankings.ready).toBe(true);
+      expect(
+        rankings.level.map(({ userId, value }) => [userId, value]),
+      ).toEqual([
+        ["user-1", 740],
+        ["user-2", 10],
+      ]);
+      expect(rankings.level[0]).toMatchObject({
+        badge: { points: 740, level: 8, title: { achievementId: "layer" } },
+        rarityCounts: { N: 1, R: 1, SR: 0, SSR: 1, UR: 1 },
+      });
+      expect(
+        rankings.badges.map(({ userId, value }) => [userId, value]),
+      ).toEqual([
+        ["user-1", 4],
+        ["user-2", 1],
+      ]);
+    });
+
+    it("都道府県の数はバッジの判定と同じ地点の都道府県で数える", async () => {
+      const rankings = await loadSeichiMapBadgeRankings(null);
+
+      expect(
+        rankings.prefectures.map(({ userId, value, badge }) => [
+          userId,
+          value,
+          badge?.points ?? null,
+        ]),
+      ).toEqual([
+        ["user-1", 2, 740],
+        ["user-2", 1, 10],
+        // バッジがなくても都道府県のランキングには並ぶ。スナップショットにない地点は数えない
+        ["user-3", 1, null],
+      ]);
+    });
+
+    it("獲得者が少ないグレードから並べ、まとめられたグレードは出さない", async () => {
+      const rankings = await loadSeichiMapBadgeRankings("user-2");
+
+      expect(
+        rankings.rare.map((item) => [
+          item.achievementId,
+          item.level,
+          item.holderCount,
+          item.isEarned,
+          item.seichiMapUrl,
+        ]),
+      ).toEqual([
+        ["layer", 1, 1, false, "/seichi-map?badge=layer"],
+        ["all", 3, 1, false, null],
+        ["all", 1, 2, true, null],
+      ]);
+      expect(rankings.rare[0]).toMatchObject({
+        rarity: "UR",
+        holderRate: 0.25,
+        name: { ja: "バッジlayer", en: null },
+      });
+    });
+
+    it("同期前は ready: false", async () => {
+      db.seichiMapAchievementSyncState.findUnique.mockResolvedValue(null);
+
+      await expect(loadSeichiMapBadgeRankings(null)).resolves.toEqual({
+        ready: false,
+        level: [],
+        badges: [],
+        prefectures: [],
+        rare: [],
+      });
+    });
   });
 
   describe("称号の設定", () => {

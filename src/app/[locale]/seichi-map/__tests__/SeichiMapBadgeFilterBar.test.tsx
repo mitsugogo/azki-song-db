@@ -55,6 +55,15 @@ describe("SeichiMapBadgeFilterBar", () => {
     );
   });
 
+  it("訪問状況を見られないときは、件数と進捗バーを出さない", () => {
+    renderBar({ showProgress: false, unvisited: undefined });
+
+    const group = screen.getByRole("group", { name: "関東制覇" });
+    expect(group).not.toHaveTextContent("3 / 12");
+    expect(screen.queryByTestId("seichi-map-badge-next-tier")).toBeNull();
+    expect(group.querySelector(".mantine-Progress-root")).toBeNull();
+  });
+
   it("取得中は件数と目盛りを出さない", () => {
     renderBar({ loading: true });
 

@@ -33,6 +33,7 @@ import {
 import {
   compareSeichiMapTitleCandidates,
   getSeichiMapLevelProgress,
+  getSeichiMapRarityRank,
   SEICHI_MAP_RARITY_ORDER,
   SEICHI_MAP_RARITY_POINTS,
 } from "../seichiMapAchievementLevel";
@@ -43,7 +44,9 @@ import type {
   SeichiMapAchievementRarityName,
   SeichiMapAchievementsResponse,
   SeichiMapAchievementTitle,
+  SeichiMapAchievementView,
   SeichiMapRankingBadge,
+  SeichiMapRareBadgeRankingItem,
   SeichiMapTitleSelection,
   SeichiMapAchievementSyncPreview,
   SeichiMapLocalizedText,
@@ -247,18 +250,49 @@ async function loadEvaluationState(): Promise<EvaluationState | null> {
 }
 
 /**
- * バッジの達成条件の対象になっている地点の ID。地図・一覧の絞り込みに使う。
+ * バッジの達成条件の対象になっている地点の ID と、だれでも見られるバッジの情報（進捗なし）。
+ * 地図・一覧の絞り込みに使う。ランキングから開いた、ログインしていない人の絞り込みにも使う。
  * 同期前、またはバッジが無効・存在しない場合は null。
  */
-export async function loadSeichiMapAchievementTargetLocationIds(
+export async function loadSeichiMapAchievementTarget(
   achievementId: string,
-): Promise<string[] | null> {
+): Promise<{
+  locationIds: string[];
+  achievement: SeichiMapAchievementView;
+} | null> {
   const state = await loadEvaluationState();
   if (!state) return null;
   const target = state.context.targets.find(
     ({ master }) => master.id === achievementId,
   );
-  return target ? [...target.locationIds] : null;
+  const achievement = state.achievements.find(({ id }) => id === achievementId);
+  if (!target || !achievement) return null;
+  return {
+    locationIds: [...target.locationIds],
+    achievement: {
+      id: achievement.id,
+      name: achievement.name,
+      description: achievement.description,
+      metric: achievement.metric,
+      progressCount: 0,
+      denominator: target.denominator,
+      targetsAll: isTargetingAllLocations(target, state.context),
+      tiers: getSeichiMapActiveTiers(achievement.tiers, target.denominator).map(
+        (tier) => {
+          const required = getSeichiMapAchievementRequiredCount(
+            tier,
+            target.denominator,
+          );
+          return {
+            ...tier,
+            requiredCount: Number.isFinite(required) ? required : null,
+            achievedAt: null,
+            holderRate: null,
+          };
+        },
+      ),
+    },
+  };
 }
 
 const tierKey = (achievementId: string, level: number) =>
@@ -426,8 +460,14 @@ const NOT_READY: SeichiMapAchievementsResponse = {
   unseen: [],
 };
 
-/** 各グレードを持つユーザーの割合。分母はバッジ判定の対象（訪問ログのあるユーザー）。 */
-async function loadHolderRates(): Promise<Map<string, number>> {
+/**
+ * 各グレードを持つユーザーの人数と割合。
+ * 割合の分母はバッジ判定の対象（訪問ログのあるユーザー）。
+ */
+async function loadHolderStats(): Promise<{
+  counts: Map<string, number>;
+  rates: Map<string, number>;
+}> {
   const [groups, userCount] = await Promise.all([
     prisma.seichiMapUserAchievement.groupBy({
       by: ["achievementId", "level"],
@@ -435,14 +475,30 @@ async function loadHolderRates(): Promise<Map<string, number>> {
     }),
     loadSeichiMapUserCount(),
   ]);
-  if (userCount < 1) return new Map();
-  return new Map(
+  const counts = new Map(
     groups.map((group) => [
       tierKey(group.achievementId, group.level),
-      Math.min(1, group._count._all / userCount),
+      group._count._all,
     ]),
   );
+  if (userCount < 1) return { counts, rates: new Map() };
+  return {
+    counts,
+    rates: new Map(
+      [...counts].map(([key, count]) => [key, Math.min(1, count / userCount)]),
+    ),
+  };
 }
+
+const loadHolderRates = async () => (await loadHolderStats()).rates;
+
+/** 全地点が対象のバッジか。対象を絞り込めないので、地点での絞り込みを出さない */
+const isTargetingAllLocations = (
+  target: { locationIds: ReadonlySet<string> },
+  context: SeichiMapAchievementEvaluationContext,
+) =>
+  target.locationIds.size > 0 &&
+  target.locationIds.size === context.prefectureByLocationId.size;
 
 type AwardRow = Awaited<
   ReturnType<typeof prisma.seichiMapUserAchievement.findMany>
@@ -517,18 +573,18 @@ export function buildSeichiMapAchievementProfile(
 }
 
 /**
- * ランキングに並ぶユーザーのレベルと称号をまとめて求める。
- * バッジを1つも持たないユーザーは結果に含めない。
+ * ユーザーごとのプレイヤーカードの集計をまとめて求める。
+ * userIds を省くと全ユーザーが対象。バッジを1つも持たないユーザーは結果に含めない。
  */
-export async function loadSeichiMapRankingBadges(
-  userIds: readonly string[],
-): Promise<Map<string, SeichiMapRankingBadge>> {
-  const ids = [...new Set(userIds.filter(Boolean))];
-  if (ids.length === 0) return new Map();
-  const [achievements, awards, titles, holderRates] = await Promise.all([
-    loadSeichiMapAchievements(),
+async function loadRankingProfiles(
+  achievements: readonly LoadedSeichiMapAchievement[],
+  holderRates: ReadonlyMap<string, number>,
+  userIds?: readonly string[],
+) {
+  const where = userIds ? { userId: { in: [...userIds] } } : undefined;
+  const [awards, titles] = await Promise.all([
     prisma.seichiMapUserAchievement.findMany({
-      where: { userId: { in: ids } },
+      where,
       select: {
         userId: true,
         achievementId: true,
@@ -536,8 +592,7 @@ export async function loadSeichiMapRankingBadges(
         achievedAt: true,
       },
     }),
-    prisma.seichiMapUserTitle.findMany({ where: { userId: { in: ids } } }),
-    loadHolderRates(),
+    prisma.seichiMapUserTitle.findMany({ where }),
   ]);
   const awardsByUser = new Map<string, typeof awards>();
   for (const award of awards) {
@@ -546,7 +601,7 @@ export async function loadSeichiMapRankingBadges(
     awardsByUser.set(award.userId, list);
   }
   const titleByUser = new Map(titles.map((title) => [title.userId, title]));
-  const badges = new Map<string, SeichiMapRankingBadge>();
+  const profiles = new Map<string, SeichiMapAchievementProfile>();
   for (const [userId, userAwards] of awardsByUser) {
     const selection = titleByUser.get(userId);
     const profile = buildSeichiMapAchievementProfile(
@@ -558,14 +613,199 @@ export async function loadSeichiMapRankingBadges(
         : null,
       0,
     );
-    if (profile.earnedCount === 0) continue;
-    badges.set(userId, {
-      level: profile.level,
-      points: profile.points,
-      title: profile.title,
-    });
+    if (profile.earnedCount > 0) profiles.set(userId, profile);
   }
-  return badges;
+  return { profiles, awardsByUser };
+}
+
+const toRankingBadge = (
+  profile: SeichiMapAchievementProfile,
+): SeichiMapRankingBadge => ({
+  level: profile.level,
+  points: profile.points,
+  title: profile.title,
+});
+
+/**
+ * ランキングに並ぶユーザーのレベルと称号をまとめて求める。
+ * バッジを1つも持たないユーザーは結果に含めない。
+ */
+export async function loadSeichiMapRankingBadges(
+  userIds: readonly string[],
+): Promise<Map<string, SeichiMapRankingBadge>> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return new Map();
+  const [achievements, holderRates] = await Promise.all([
+    loadSeichiMapAchievements(),
+    loadHolderRates(),
+  ]);
+  const { profiles } = await loadRankingProfiles(
+    achievements,
+    holderRates,
+    ids,
+  );
+  return new Map(
+    [...profiles].map(([userId, profile]) => [userId, toRankingBadge(profile)]),
+  );
+}
+
+/** バッジ系ランキングに並ぶ開拓者。userId はサーバー内の照合にだけ使う */
+export type SeichiMapBadgeRankingPlayerRow = {
+  userId: string;
+  value: number;
+  badge: SeichiMapRankingBadge | null;
+  rarityCounts: Record<SeichiMapAchievementRarityName, number> | null;
+};
+
+export type SeichiMapBadgeRankings = {
+  ready: boolean;
+  /** ポイントの多い順 */
+  level: SeichiMapBadgeRankingPlayerRow[];
+  /** 獲得グレード数の多い順 */
+  badges: SeichiMapBadgeRankingPlayerRow[];
+  /** 訪問した都道府県の数の多い順 */
+  prefectures: SeichiMapBadgeRankingPlayerRow[];
+  /** 獲得者の少ない順 */
+  rare: SeichiMapRareBadgeRankingItem[];
+};
+
+const NOT_READY_RANKINGS: SeichiMapBadgeRankings = {
+  ready: false,
+  level: [],
+  badges: [],
+  prefectures: [],
+  rare: [],
+};
+
+const byUserId = (a: { userId: string }, b: { userId: string }) =>
+  a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0;
+
+/**
+ * バッジ系のランキング（レベル・獲得数・都道府県・獲得者が少ないバッジ）をまとめて求める。
+ * 件数の上限は呼び出し側で決める。同期前は ready: false。
+ */
+export async function loadSeichiMapBadgeRankings(
+  selfUserId: string | null,
+): Promise<SeichiMapBadgeRankings> {
+  const evaluation = await loadEvaluationState();
+  if (!evaluation) return NOT_READY_RANKINGS;
+  const [holderStats, visitPairs] = await Promise.all([
+    loadHolderStats(),
+    prisma.$queryRaw<{ userId: string; locationId: string }[]>`
+      SELECT DISTINCT userId, locationId
+      FROM SeichiMapVisited
+      WHERE locationId IS NOT NULL AND locationId <> ''
+    `,
+  ]);
+  const { profiles, awardsByUser } = await loadRankingProfiles(
+    evaluation.achievements,
+    holderStats.rates,
+  );
+
+  const players = [...profiles].map(([userId, profile]) => ({
+    userId,
+    profile,
+  }));
+  const toRow = (
+    { userId, profile }: (typeof players)[number],
+    value: number,
+  ): SeichiMapBadgeRankingPlayerRow => ({
+    userId,
+    value,
+    badge: toRankingBadge(profile),
+    rarityCounts: profile.rarityCounts,
+  });
+
+  const level = [...players]
+    .sort(
+      (a, b) =>
+        b.profile.points - a.profile.points ||
+        b.profile.earnedCount - a.profile.earnedCount ||
+        byUserId(a, b),
+    )
+    .map((player) => toRow(player, player.profile.points));
+  const badges = [...players]
+    .sort(
+      (a, b) =>
+        b.profile.earnedCount - a.profile.earnedCount ||
+        b.profile.points - a.profile.points ||
+        byUserId(a, b),
+    )
+    .map((player) => toRow(player, player.profile.earnedCount));
+
+  // 地点から都道府県を決める仕組みは、都道府県のバッジの判定と同じものを使う
+  const prefecturesByUser = new Map<string, Set<string>>();
+  for (const { userId, locationId } of visitPairs) {
+    const prefecture =
+      evaluation.context.prefectureByLocationId.get(locationId);
+    if (!prefecture) continue;
+    const set = prefecturesByUser.get(userId) ?? new Set<string>();
+    set.add(prefecture);
+    prefecturesByUser.set(userId, set);
+  }
+  const prefectures = [...prefecturesByUser]
+    .map(([userId, set]) => ({ userId, count: set.size }))
+    .sort((a, b) => b.count - a.count || byUserId(a, b))
+    .map(({ userId, count }) => {
+      const profile = profiles.get(userId);
+      return {
+        userId,
+        value: count,
+        badge: profile ? toRankingBadge(profile) : null,
+        rarityCounts: profile?.rarityCounts ?? null,
+      };
+    });
+
+  const selfKeys = new Set(
+    (selfUserId ? (awardsByUser.get(selfUserId) ?? []) : []).map((award) =>
+      tierKey(award.achievementId, award.level),
+    ),
+  );
+  const targetsById = new Map(
+    evaluation.context.targets.map((target) => [target.master.id, target]),
+  );
+  const rare = evaluation.achievements
+    .flatMap((achievement, order) => {
+      const target = targetsById.get(achievement.id);
+      if (!target) return [];
+      const filterable =
+        target.denominator > 0 &&
+        !isTargetingAllLocations(target, evaluation.context);
+      return getSeichiMapActiveTiers(achievement.tiers, target.denominator)
+        .map((tier) => {
+          const key = tierKey(achievement.id, tier.level);
+          return {
+            order,
+            item: {
+              achievementId: achievement.id,
+              name: achievement.name,
+              metric: achievement.metric,
+              level: tier.level,
+              thresholdType: tier.thresholdType,
+              thresholdValue: tier.thresholdValue,
+              rarity: tier.rarity,
+              holderCount: holderStats.counts.get(key) ?? 0,
+              holderRate: holderStats.rates.get(key) ?? null,
+              isEarned: selfKeys.has(key),
+              seichiMapUrl: filterable
+                ? `/seichi-map?badge=${encodeURIComponent(achievement.id)}`
+                : null,
+            } satisfies SeichiMapRareBadgeRankingItem,
+          };
+        })
+        .filter(({ item }) => item.holderCount > 0);
+    })
+    .sort(
+      (a, b) =>
+        a.item.holderCount - b.item.holderCount ||
+        getSeichiMapRarityRank(b.item.rarity) -
+          getSeichiMapRarityRank(a.item.rarity) ||
+        a.order - b.order ||
+        a.item.level - b.item.level,
+    )
+    .map(({ item }) => item);
+
+  return { ready: true, level, badges, prefectures, rare };
 }
 
 export async function loadSeichiMapUserAchievementSummary(
@@ -698,10 +938,7 @@ async function buildAchievementSummary(
       ),
       denominator: target.denominator,
       // 全地点が対象のバッジは、地点を絞り込む意味がないので UI が絞り込みを出さない
-      targetsAll:
-        target.locationIds.size > 0 &&
-        target.locationIds.size ===
-          evaluation.context.prefectureByLocationId.size,
+      targetsAll: isTargetingAllLocations(target, evaluation.context),
       // まとめたグレードは隠す。ただし獲得済みのものは取り消さずに表示する。
       tiers: achievement.tiers
         .filter(
