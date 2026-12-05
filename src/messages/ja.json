@@ -1710,6 +1710,17 @@
       "nearbyLoading": "現在地を取得しています...",
       "nearbySummary": "現在地から10km以内・近い順",
       "nearbyCount": "{count}件",
+      "nearbyDirection": "{direction}へ {distance}",
+      "directions": {
+        "n": "北",
+        "ne": "北東",
+        "e": "東",
+        "se": "南東",
+        "s": "南",
+        "sw": "南西",
+        "w": "西",
+        "nw": "北西"
+      },
       "emptyNearby": "現在地から10km以内に聖地はありません。",
       "openPostLink": "投稿リンクを開く",
       "loadMore": "さらに{count}件表示"

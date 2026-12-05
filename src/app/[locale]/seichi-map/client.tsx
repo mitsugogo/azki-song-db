@@ -49,6 +49,7 @@ import { HiChevronRight, HiHome } from "react-icons/hi";
 import { FaXTwitter } from "react-icons/fa6";
 import {
   FiAlertCircle,
+  FiArrowUp,
   FiCalendar,
   FiCheck,
   FiCheckCircle,
@@ -59,8 +60,8 @@ import {
   FiLayers,
   FiLogIn,
   FiMap,
-  FiMaximize,
   FiMapPin,
+  FiMaximize,
   FiMinimize,
   FiSearch,
   FiShare2,
@@ -83,9 +84,12 @@ import {
 import { parseXStatusDateFromUrl } from "../../lib/xStatus";
 import {
   formatStraightLineDistance,
+  getCompassDirection,
   getNearbyLocations,
   requestCurrentLocation as startCurrentLocationRequest,
+  shouldRefreshNearbyLocations,
   updateCurrentLocationControl,
+  watchCurrentLocation,
 } from "./currentLocation";
 import {
   getMapFullscreenMode,
@@ -1528,10 +1532,18 @@ export default function SeichiMapCompleteClient({
   const [isNativeMapFullscreen, setIsNativeMapFullscreen] = useState(false);
   const [isViewportMapFullscreen, setIsViewportMapFullscreen] = useState(false);
   const [listMode, setListMode] = useState<ListMode>("locations");
+  // 近所の聖地の一覧の基準にする位置。追跡中は一定距離動いたときだけ更新する
   const [currentPosition, setCurrentPosition] = useState<{
     latitude: number;
     longitude: number;
   } | null>(null);
+  // 地図の現在地マーカーの位置。追跡中は位置が変わるたびに更新する
+  const [currentMarkerPosition, setCurrentMarkerPosition] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  // 現在地を取り直したとき（タブの切り替え・現在地ボタン）だけ地図を現在地へ寄せる。追跡中の更新では寄せない
+  const centerOnCurrentPositionRef = useRef(false);
   const [nearbyLocationStatus, setNearbyLocationStatus] =
     useState<NearbyLocationStatus>("idle");
 
@@ -2549,10 +2561,13 @@ export default function SeichiMapCompleteClient({
           unavailable: t("currentLocation.unavailable"),
         },
         onSuccess: (coords) => {
-          setCurrentPosition({
+          const position = {
             latitude: coords.latitude,
             longitude: coords.longitude,
-          });
+          };
+          centerOnCurrentPositionRef.current = true;
+          setCurrentPosition(position);
+          setCurrentMarkerPosition(position);
           setNearbyLocationStatus("ready");
           setListMode("nearby");
         },
@@ -2883,11 +2898,11 @@ export default function SeichiMapCompleteClient({
     if (isLeafletMapProvider(mapProvider)) {
       const map = leafletMapRef.current;
       const leaflet = leafletApiRef.current;
-      if (!currentPosition || !mapReady || !map || !leaflet) return;
+      if (!currentMarkerPosition || !mapReady || !map || !leaflet) return;
 
       const position: Leaflet.LatLngExpression = [
-        currentPosition.latitude,
-        currentPosition.longitude,
+        currentMarkerPosition.latitude,
+        currentMarkerPosition.longitude,
       ];
       if (leafletCurrentLocationMarkerRef.current) {
         leafletCurrentLocationMarkerRef.current.setLatLng(position);
@@ -2904,17 +2919,21 @@ export default function SeichiMapCompleteClient({
           .bindTooltip(t("currentLocation.markerTitle"))
           .addTo(map);
       }
-      map.setView(position, CURRENT_LOCATION_MAP_ZOOM);
+      if (centerOnCurrentPositionRef.current) {
+        centerOnCurrentPositionRef.current = false;
+        map.setView(position, CURRENT_LOCATION_MAP_ZOOM);
+      }
       return;
     }
 
     const currentMap = mapRef.current;
     const markerLibrary = currentLocationMarkerLibraryRef.current;
-    if (!currentPosition || !mapReady || !currentMap || !markerLibrary) return;
+    if (!currentMarkerPosition || !mapReady || !currentMap || !markerLibrary)
+      return;
 
     const position = {
-      lat: currentPosition.latitude,
-      lng: currentPosition.longitude,
+      lat: currentMarkerPosition.latitude,
+      lng: currentMarkerPosition.longitude,
     };
     if (currentLocationMarkerRef.current) {
       currentLocationMarkerRef.current.position = position;
@@ -2930,9 +2949,39 @@ export default function SeichiMapCompleteClient({
         });
     }
 
-    currentMap.panTo(position);
-    currentMap.setZoom(CURRENT_LOCATION_MAP_ZOOM);
-  }, [currentPosition, mapProvider, mapReady, t]);
+    if (centerOnCurrentPositionRef.current) {
+      centerOnCurrentPositionRef.current = false;
+      currentMap.panTo(position);
+      currentMap.setZoom(CURRENT_LOCATION_MAP_ZOOM);
+    }
+  }, [currentMarkerPosition, mapProvider, mapReady, t]);
+
+  // 近所の聖地を開いている間は現在地を追いかける。画面が裏に回ったら止めて電池を節約する
+  const [isPageVisible, setIsPageVisible] = useState(true);
+  useEffect(() => {
+    const update = () =>
+      setIsPageVisible(document.visibilityState !== "hidden");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  const isTrackingCurrentLocation =
+    listMode === "nearby" && nearbyLocationStatus === "ready" && isPageVisible;
+  useEffect(() => {
+    if (!isTrackingCurrentLocation || !navigator.geolocation?.watchPosition)
+      return;
+    return watchCurrentLocation({
+      geolocation: navigator.geolocation,
+      onPosition: ({ latitude, longitude }) => {
+        const next = { latitude, longitude };
+        setCurrentMarkerPosition(next);
+        setCurrentPosition((previous) =>
+          shouldRefreshNearbyLocations(previous, next) ? next : previous,
+        );
+      },
+    });
+  }, [isTrackingCurrentLocation]);
 
   useEffect(() => {
     const mapElement = mapElementRef.current;
@@ -4957,7 +5006,10 @@ export default function SeichiMapCompleteClient({
                   >
                     <Stack gap={0}>
                       {nearbyLocations.map(
-                        ({ location: item, distanceMeters }, index) => {
+                        (
+                          { location: item, distanceMeters, bearingDegrees },
+                          index,
+                        ) => {
                           const visitedLocation = isLocationVisited(item);
                           const description = getRowDescription(
                             item,
@@ -4993,7 +5045,28 @@ export default function SeichiMapCompleteClient({
                                 }
                                 rightSection={
                                   <Group gap={4} wrap="nowrap">
-                                    <Badge variant="light" color="blue">
+                                    <Badge
+                                      variant="light"
+                                      color="blue"
+                                      aria-label={t("list.nearbyDirection", {
+                                        direction: t(
+                                          `list.directions.${getCompassDirection(bearingDegrees)}`,
+                                        ),
+                                        distance:
+                                          formatStraightLineDistance(
+                                            distanceMeters,
+                                          ),
+                                      })}
+                                      leftSection={
+                                        <FiArrowUp
+                                          size={12}
+                                          aria-hidden="true"
+                                          style={{
+                                            transform: `rotate(${bearingDegrees}deg)`,
+                                          }}
+                                        />
+                                      }
+                                    >
                                       {formatStraightLineDistance(
                                         distanceMeters,
                                       )}

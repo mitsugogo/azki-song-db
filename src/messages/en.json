@@ -1716,6 +1716,17 @@
       "nearbyLoading": "Getting your current location...",
       "nearbySummary": "Within 10 km, nearest first",
       "nearbyCount": "{count} locations",
+      "nearbyDirection": "{distance} to the {direction}",
+      "directions": {
+        "n": "north",
+        "ne": "northeast",
+        "e": "east",
+        "se": "southeast",
+        "s": "south",
+        "sw": "southwest",
+        "w": "west",
+        "nw": "northwest"
+      },
       "emptyNearby": "No locations found within 10 km.",
       "openPostLink": "Open post link",
       "loadMore": "Show {count} more"
