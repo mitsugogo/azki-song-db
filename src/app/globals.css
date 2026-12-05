@@ -767,3 +767,16 @@ body.seichi-map-viewport-fullscreen-open {
     margin-bottom: 0.25rem;
   }
 }
+
+/*
+ * iOS（Safari・iOS 版 Chrome などの WebKit）は、文字が 16px 未満の入力欄にカーソルを置くと画面を拡大する。
+ * 入力欄の文字だけを 16px 以上にして、拡大を防ぐ。ほかの端末の見た目は変えない。
+ */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: max(16px, 1em) !important;
+  }
+}
