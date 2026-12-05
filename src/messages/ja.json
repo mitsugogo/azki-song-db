@@ -1644,7 +1644,7 @@
       "description": "ランキングや共有で使用するニックネームを設定します。GoogleアカウントのIDは公開されません。",
       "nicknameLabel": "ニックネーム",
       "rankingVisibilityLabel": "ランキングにニックネームを表示する",
-      "rankingVisibilityDescription": "オンにすると、訪問数が多い開拓者ランキングにニックネームが公開されます。",
+      "rankingVisibilityDescription": "オンにすると、訪問数が多い開拓者ランキングにニックネームが公開されます。共有URLを作っている場合は、ランキングから共有マップも開けるようになります。",
       "shareVisibilityNotice": "この設定をオフにしても、共有URLではニックネームが表示されます。",
       "cancel": "キャンセル",
       "save": "保存"
@@ -1826,8 +1826,6 @@
       "title": "訪問者が多い場所",
       "unit": "人",
       "visited": "訪問済",
-      "openSeichiMap": "聖地マップ",
-      "openGoogleMap": "Google Map",
       "attribution": "住所情報：国土地理院（逆ジオコーダー・市区町村データ）",
       "empty": "訪問記録のある場所はまだありません。"
     },

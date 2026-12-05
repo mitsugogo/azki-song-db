@@ -1,19 +1,15 @@
 "use client";
 
-import {
-  ActionIcon,
-  Anchor,
-  Button,
-  Group,
-  Stack,
-  Text,
-  Tooltip,
-} from "@mantine/core";
+import { Anchor, Button, Group, Stack, Text } from "@mantine/core";
 import { Link } from "@/i18n/navigation";
 import { useCallback, useRef, useState } from "react";
 import { FaMedal } from "react-icons/fa";
-import { FiArrowDown, FiArrowUp, FiCheck, FiMapPin } from "react-icons/fi";
-import { SiGooglemaps } from "react-icons/si";
+import {
+  FiArrowDown,
+  FiArrowUp,
+  FiCheck,
+  FiChevronRight,
+} from "react-icons/fi";
 import { getSeichiMapLevelProgress } from "../../../lib/seichiMapAchievementLevel";
 import type { SeichiMapRankingBadge } from "../../../types/seichiMapAchievements";
 import {
@@ -81,6 +77,8 @@ export type VisitorRow = {
   badge: SeichiMapRankingBadge | null;
   /** ログイン中の自分の行 */
   isSelf?: boolean;
+  /** 共有マップを開くリンク。ニックネームを公開して共有している人だけ */
+  sharedMapUrl?: string | null;
 };
 
 const SELF_ROW_ID = "seichi-map-ranking-self";
@@ -151,6 +149,7 @@ export function VisitorRanking({
       <Stack gap={4}>
         {ranked.slice(0, shown).map((row, index) => {
           const medal = isMedalRank(row.rank);
+          const sharedMapUrl = row.sharedMapUrl;
           return (
             <Group
               key={`${row.rank}-${row.name}-${index}`}
@@ -159,7 +158,17 @@ export function VisitorRanking({
               py={medal ? "sm" : "xs"}
               id={row.isSelf ? SELF_ROW_ID : undefined}
               ref={row.isSelf ? selfRowRef : undefined}
-              className={row.isSelf ? classes.selfRow : undefined}
+              className={[
+                row.isSelf ? classes.selfRow : null,
+                sharedMapUrl ? classes.linkRow : classes.plainRow,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              renderRoot={
+                sharedMapUrl
+                  ? (props) => <Link href={sharedMapUrl} {...props} />
+                  : undefined
+              }
             >
               <RankMark rank={row.rank} />
               {row.badge ? (
@@ -197,6 +206,10 @@ export function VisitorRanking({
                   </div>
                 ) : null}
               </Stack>
+              {/* 共有マップを開ける行だけ矢印を出す。ない行も同じ幅を空けて件数の位置をそろえる */}
+              <span className={classes.chevronSlot} aria-hidden="true">
+                {sharedMapUrl ? <FiChevronRight size={16} /> : null}
+              </span>
             </Group>
           );
         })}
@@ -235,8 +248,8 @@ export type LocationRow = {
   count: number;
   isVisited: boolean;
   administrativeArea: string | null;
+  /** 押すとこの地点を表示した聖地マップを開く */
   seichiMapUrl: string;
-  googleMapUrl: string;
 };
 
 export function LocationRanking({
@@ -244,8 +257,6 @@ export function LocationRanking({
   unit,
   empty,
   visitedLabel,
-  seichiMapLabel,
-  googleMapLabel,
   attribution,
   showMoreLabel,
 }: {
@@ -253,8 +264,6 @@ export function LocationRanking({
   unit: string;
   empty: string;
   visitedLabel: string;
-  seichiMapLabel: string;
-  googleMapLabel: string;
   attribution: string;
   showMoreLabel: string;
 }) {
@@ -276,10 +285,12 @@ export function LocationRanking({
         {ranked.slice(0, shown).map((row, index) => (
           <Group
             key={`${row.rank}-${row.name}-${index}`}
+            renderRoot={(props) => <Link href={row.seichiMapUrl} {...props} />}
             gap="sm"
             wrap="nowrap"
             py="xs"
-            align="flex-start"
+            align="center"
+            className={classes.linkRow}
           >
             <RankMark rank={row.rank} />
             <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
@@ -311,37 +322,12 @@ export function LocationRanking({
                 ) : null}
               </Group>
             </Stack>
-            <Stack gap={2} align="flex-end" className={classes.count}>
-              <Text size="sm" c="dimmed">
-                {row.count.toLocaleString()} {unit}
-              </Text>
-              <Group gap={2} wrap="nowrap">
-                <Tooltip label={seichiMapLabel} withArrow>
-                  <ActionIcon
-                    component={Link}
-                    href={row.seichiMapUrl}
-                    variant="subtle"
-                    color="gray"
-                    aria-label={`${seichiMapLabel}: ${row.name}`}
-                  >
-                    <FiMapPin size={16} />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={googleMapLabel} withArrow>
-                  <ActionIcon
-                    component="a"
-                    href={row.googleMapUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    variant="subtle"
-                    color="gray"
-                    aria-label={`${googleMapLabel}: ${row.name}`}
-                  >
-                    <SiGooglemaps size={16} />
-                  </ActionIcon>
-                </Tooltip>
-              </Group>
-            </Stack>
+            <Text size="sm" c="dimmed" className={classes.count}>
+              {row.count.toLocaleString()} {unit}
+            </Text>
+            <span className={classes.chevronSlot} aria-hidden="true">
+              <FiChevronRight size={16} />
+            </span>
           </Group>
         ))}
       </Stack>

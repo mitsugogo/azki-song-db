@@ -64,6 +64,19 @@ export async function getSeichiMapShareByUserId(
   return record ? toSeichiMapShareItem(record) : null;
 }
 
+/** ユーザーごとの共有ID。ランキングから共有マップへつなぐのに使う */
+export async function loadSeichiMapShareIdsByUserIds(
+  userIds: readonly string[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return new Map();
+  const records = await prisma.seichiMapShare.findMany({
+    where: { userId: { in: ids } },
+    select: { userId: true, shareId: true },
+  });
+  return new Map(records.map(({ userId, shareId }) => [userId, shareId]));
+}
+
 export async function getSeichiMapShareByShareId(
   shareId: string,
 ): Promise<SeichiMapShareItem | null> {

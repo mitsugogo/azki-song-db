@@ -13,6 +13,7 @@ import { getOptionalServerSession } from "@/app/lib/authSession";
 import { NextResponse } from "next/server";
 import { loadSeichiMapIdentityRegistry } from "@/app/lib/server/seichiMapIdentityRegistry";
 import { loadSeichiMapRankingBadges } from "@/app/lib/server/seichiMapAchievements";
+import { loadSeichiMapShareIdsByUserIds } from "@/app/lib/seichiMapShareSheet";
 import type { SeichiMapRankingBadge } from "@/app/types/seichiMapAchievements";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +55,14 @@ export async function GET() {
       visitors.map(({ userId }) => userId),
     ).catch<Map<string, SeichiMapRankingBadge>>((error) => {
       console.error("Failed to load seichi map ranking badges", error);
+      return new Map();
+    });
+    // ニックネームを公開していて共有マップを作った人だけ、ランキングから共有マップを開けるようにする。
+    // 匿名の人の共有マップにはニックネームが出るので、つなぐと誰か分かってしまう。
+    const shareIdsRequest = loadSeichiMapShareIdsByUserIds(
+      visitors.filter(({ nickname }) => nickname).map(({ userId }) => userId),
+    ).catch<Map<string, string>>((error) => {
+      console.error("Failed to load seichi map shares for ranking", error);
       return new Map();
     });
     const rankedLocations = locationRows
@@ -105,7 +114,10 @@ export async function GET() {
       uniqueVisitorCount: location.uniqueVisitorCount,
     }));
 
-    const badges = await badgesRequest;
+    const [badges, shareIds] = await Promise.all([
+      badgesRequest,
+      shareIdsRequest,
+    ]);
     // 自分の行を強調するための印。セッションが取れなくてもランキングは返す。
     const selfUserId = await getOptionalServerSession()
       .then((session) => session?.user?.id ?? null)
@@ -115,12 +127,18 @@ export async function GET() {
       {
         locations,
         // userId は内部の照合にだけ使い、レスポンスには含めない。
-        visitors: visitors.map(({ userId, nickname, visitCount }) => ({
-          nickname,
-          visitCount,
-          achievement: badges.get(userId) ?? null,
-          isSelf: selfUserId !== null && userId === selfUserId,
-        })),
+        visitors: visitors.map(({ userId, nickname, visitCount }) => {
+          const shareId = nickname ? shareIds.get(userId) : undefined;
+          return {
+            nickname,
+            visitCount,
+            achievement: badges.get(userId) ?? null,
+            isSelf: selfUserId !== null && userId === selfUserId,
+            sharedMapUrl: shareId
+              ? `/seichi-map?share=${encodeURIComponent(shareId)}`
+              : null,
+          };
+        }),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

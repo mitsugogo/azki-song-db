@@ -1650,7 +1650,7 @@
       "description": "Set the nickname used for rankings and sharing. Your Google account ID is not exposed.",
       "nicknameLabel": "Nickname",
       "rankingVisibilityLabel": "Show my nickname in rankings",
-      "rankingVisibilityDescription": "When enabled, your nickname is public in the pioneers with most visits ranking.",
+      "rankingVisibilityDescription": "When enabled, your nickname is public in the pioneers with most visits ranking. If you have a share link, others can also open your shared map from the ranking.",
       "shareVisibilityNotice": "Your nickname is still shown on your shared URL when this setting is disabled.",
       "cancel": "Cancel",
       "save": "Save"
@@ -1832,8 +1832,6 @@
       "title": "Most Visited Locations",
       "unit": "people",
       "visited": "Visited",
-      "openSeichiMap": "Seichi Map",
-      "openGoogleMap": "Google Map",
       "attribution": "Address information: Geospatial Information Authority of Japan (reverse geocoder and municipality data)",
       "empty": "No locations have been visited yet."
     },

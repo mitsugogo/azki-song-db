@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  ActionIcon,
   Alert,
+  Button,
   Group,
   Loader,
   SegmentedControl,
@@ -14,7 +14,7 @@ import {
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
-import { FiMap, FiMapPin, FiUsers } from "react-icons/fi";
+import { FiArrowLeft, FiMapPin, FiUsers } from "react-icons/fi";
 import { pageClasses } from "../../../theme";
 import type { SeichiMapRankingBadge } from "../../../types/seichiMapAchievements";
 import { LocationRanking, VisitorRanking } from "./SeichiMapRankingLists";
@@ -25,7 +25,6 @@ type RankingResponse = {
     name: string;
     administrativeArea: string | null;
     seichiMapUrl: string;
-    googleMapUrl: string;
     uniqueVisitorCount: number;
   }[];
   visitors: {
@@ -33,6 +32,7 @@ type RankingResponse = {
     visitCount: number;
     achievement?: SeichiMapRankingBadge | null;
     isSelf?: boolean;
+    sharedMapUrl?: string | null;
   }[];
 };
 
@@ -90,21 +90,22 @@ export default function SeichiMapRankingClient() {
 
   const renderVisitors = (data: RankingResponse) => (
     <Stack gap="xs">
-      <Text size="xs" c="dimmed">
-        {t("visitors.nicknameNotice")}
-      </Text>
       <VisitorRanking
         rows={data.visitors.map((item) => ({
           name: item.nickname ?? t("anonymousVisitor"),
           count: item.visitCount,
           badge: item.achievement ?? null,
           isSelf: item.isSelf === true,
+          sharedMapUrl: item.sharedMapUrl ?? null,
         }))}
         unit={t("visitors.unit")}
         empty={t("visitors.empty")}
         showMoreLabel={t("showMore")}
         formatSelfRank={(rank) => t("visitors.selfRank", { rank })}
       />
+      <Text size="xs" c="dimmed">
+        {t("visitors.nicknameNotice")}
+      </Text>
     </Stack>
   );
 
@@ -116,13 +117,10 @@ export default function SeichiMapRankingClient() {
         isVisited: visitedLocationIds.has(item.id),
         administrativeArea: item.administrativeArea,
         seichiMapUrl: item.seichiMapUrl,
-        googleMapUrl: item.googleMapUrl,
       }))}
       unit={t("locations.unit")}
       empty={t("locations.empty")}
       visitedLabel={t("locations.visited")}
-      seichiMapLabel={t("locations.openSeichiMap")}
-      googleMapLabel={t("locations.openGoogleMap")}
       attribution={t("locations.attribution")}
       showMoreLabel={t("showMore")}
     />
@@ -130,6 +128,20 @@ export default function SeichiMapRankingClient() {
 
   return (
     <>
+      {/* スマホではパンくずを出さないので、見出しの上に戻る導線を置く */}
+      <Button
+        component={Link}
+        href="/seichi-map"
+        hiddenFrom="sm"
+        variant="subtle"
+        color="pink"
+        size="compact-sm"
+        ml={-6}
+        mb={4}
+        leftSection={<FiArrowLeft size={14} />}
+      >
+        {t("backToMap")}
+      </Button>
       <Group justify="space-between" align="flex-start" wrap="nowrap" mb="md">
         <Stack gap="xs" style={{ minWidth: 0 }}>
           <h1 className={pageClasses.heading}>{t("title")}</h1>
@@ -137,18 +149,17 @@ export default function SeichiMapRankingClient() {
             {t("description")}
           </p>
         </Stack>
-        <ActionIcon
+        <Button
           component={Link}
           href="/seichi-map"
-          hiddenFrom="sm"
+          visibleFrom="sm"
           variant="light"
           color="pink"
-          size="lg"
+          leftSection={<FiArrowLeft size={16} />}
           className="shrink-0"
-          aria-label={t("backToMap")}
         >
-          <FiMap size={18} />
-        </ActionIcon>
+          {t("backToMap")}
+        </Button>
       </Group>
 
       {error ? (

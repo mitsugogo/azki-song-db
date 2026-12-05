@@ -36,7 +36,6 @@ const locationRows = (count: number): LocationRow[] =>
     isVisited: index === 1,
     administrativeArea: index === 0 ? "香川県土庄町" : null,
     seichiMapUrl: `/seichi-map?location=${index}`,
-    googleMapUrl: `https://www.google.com/maps/search/?api=1&query=${index}`,
   }));
 
 const renderWithMantine = (ui: React.ReactElement) =>
@@ -61,6 +60,33 @@ describe("VisitorRanking", () => {
     expect(screen.getByText("4")).toBeInTheDocument();
     expect(screen.getByText("開拓者5")).toBeInTheDocument();
     expect(screen.getByText("1,000")).toBeInTheDocument();
+  });
+
+  it("共有マップがある人の行だけ、押すとその人の共有マップを開く", () => {
+    renderWithMantine(
+      <VisitorRanking
+        rows={[
+          {
+            name: "共有している人",
+            count: 10,
+            badge: null,
+            sharedMapUrl: "/seichi-map?share=abc",
+          },
+          { name: "共有していない人", count: 5, badge: null },
+        ]}
+        unit="件"
+        empty="なし"
+        showMoreLabel="さらに表示"
+        formatSelfRank={(rank) => `あなた: ${rank}位`}
+      />,
+    );
+
+    expect(
+      screen.getByRole("link", { name: /共有している人/ }),
+    ).toHaveAttribute("href", "/seichi-map?share=abc");
+    expect(
+      screen.queryByRole("link", { name: /共有していない人/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("同数の順位は同じメダルにする", () => {
@@ -190,29 +216,20 @@ describe("LocationRanking", () => {
         unit="人"
         empty="なし"
         visitedLabel="訪問済"
-        seichiMapLabel="聖地マップ"
-        googleMapLabel="Google Map"
         attribution="住所情報：国土地理院"
         showMoreLabel="さらに表示"
         formatSelfRank={(rank) => `あなた: ${rank}位`}
       />,
     );
 
-  it("地点名・住所・訪問済みバッジと、地図へのリンクを表示する", () => {
+  it("地点名・住所・訪問済みバッジを表示し、行を押すと聖地マップでその地点を開く", () => {
     renderLocations(locationRows(3));
 
     expect(screen.getByText("香川県土庄町")).toBeInTheDocument();
     expect(screen.getAllByText("訪問済")).toHaveLength(1);
 
-    const seichiMapLink = screen.getByRole("link", {
-      name: "聖地マップ: 地点1",
-    });
-    expect(seichiMapLink).toHaveAttribute("href", "/seichi-map?location=0");
-    const googleMapLink = screen.getByRole("link", {
-      name: "Google Map: 地点1",
-    });
-    expect(googleMapLink).toHaveAttribute("target", "_blank");
-    expect(googleMapLink).toHaveAttribute("rel", "noopener noreferrer");
+    const row = screen.getByRole("link", { name: /地点1/ });
+    expect(row).toHaveAttribute("href", "/seichi-map?location=0");
   });
 
   it("国土地理院の出典リンクを表示する", () => {

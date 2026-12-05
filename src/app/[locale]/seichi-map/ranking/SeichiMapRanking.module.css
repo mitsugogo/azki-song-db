@@ -57,3 +57,28 @@
   pointer-events: auto;
   box-shadow: var(--mantine-shadow-md);
 }
+
+/* 押すと聖地マップ（その地点・その人の共有マップ）を開く行。枠は付けず、マウスを乗せたときだけうすい背景を出す */
+.linkRow,
+.plainRow {
+  margin-inline: calc(var(--mantine-spacing-xs) * -1);
+  padding-inline: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+.linkRow:hover,
+.linkRow:focus-visible {
+  background: light-dark(
+    var(--mantine-color-gray-0),
+    var(--mantine-color-dark-6)
+  );
+}
+
+/* 行の右端の矢印。押せない行も同じ幅を空けて、件数の位置をそろえる */
+.chevronSlot {
+  display: flex;
+  flex: 0 0 16px;
+  color: var(--mantine-color-dimmed);
+}
