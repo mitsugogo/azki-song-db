@@ -46,13 +46,13 @@ export async function PUT(request: Request) {
     const selection = parseSelection(await request.json().catch(() => null));
     if (selection === undefined) {
       return NextResponse.json(
-        { error: "称号の指定が不正です" },
+        { error: "表示するバッジの指定が不正です" },
         { status: 400 },
       );
     }
     if (!(await setSeichiMapUserTitle(userId, selection))) {
       return NextResponse.json(
-        { error: "獲得していない称号は設定できません" },
+        { error: "獲得していないバッジは表示できません" },
         { status: 409 },
       );
     }
@@ -63,7 +63,7 @@ export async function PUT(request: Request) {
   } catch (error) {
     console.error("Failed to set seichi map title", error);
     return NextResponse.json(
-      { error: "称号を設定できませんでした" },
+      { error: "表示するバッジを設定できませんでした" },
       { status: 500 },
     );
   }

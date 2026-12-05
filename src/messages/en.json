@@ -1610,9 +1610,9 @@
       "rowLabel": "Mark {name} as visited"
     },
     "badgeFilter": {
-      "pick": "Filter by badge",
-      "pickerTitle": "Filter by badge",
-      "clear": "Clear badge filter",
+      "pick": "Filter by achievement",
+      "pickerTitle": "Filter by achievement",
+      "clear": "Clear achievement filter",
       "unvisitedOnly": "Unvisited",
       "loadFailed": "Could not load the target locations."
     },
@@ -1807,8 +1807,8 @@
       "shareCopyFailed": "Failed to copy the share URL"
     },
     "achievements": {
-      "open": "Open badges",
-      "openOf": "Open {name}'s badges"
+      "open": "Open achievements",
+      "openOf": "Open {name}'s achievements"
     }
   },
   "SeichiMapRanking": {
@@ -2703,12 +2703,12 @@
     }
   },
   "SeichiMapAchievements": {
-    "title": "Seichi Map Badges",
-    "notReady": "Badges are being prepared. Please check back later.",
+    "title": "Achievements",
+    "notReady": "Achievements are being prepared. Please check back later.",
     "preparing": "Coming soon",
     "progressLabel": "Progress to the next grade",
-    "achievedAt": "Earned on {date}",
-    "requiredCount": "Earned at {count}",
+    "achievedAt": "Unlocked on {date}",
+    "requiredCount": "Unlocks at {count}",
     "progress": {
       "locations": "{count} / {total} locations",
       "prefectures": "{count} / {total} prefectures"
@@ -2720,46 +2720,46 @@
       "complete": "Complete"
     },
     "toast": {
-      "unlockedTitle": "Badge earned",
+      "unlockedTitle": "Achievement unlocked",
       "item": "[{rarity}] {name} ({tier})",
-      "more": "{count} more badges earned",
-      "summaryTitle": "Badges earned",
-      "summary": "You earned {count} badges from your past visits. Open the badge button at the top right to see them."
+      "more": "{count} more achievements unlocked",
+      "summaryTitle": "Achievements unlocked",
+      "summary": "You unlocked {count} achievements from your past visits. Open the achievements button at the top right to see them."
     },
     "errors": {
-      "loadFailed": "Could not load badges.",
-      "titleFailed": "Could not change your title."
+      "loadFailed": "Could not load achievements.",
+      "titleFailed": "Could not change your featured achievement."
     },
     "filterMap": "Show on map",
     "filterMapLabel": "Show locations for {name} on the map",
     "nextTargets": {
-      "title": "Closest badges",
+      "title": "Almost unlocked",
       "remainingLocations": "{count} more places",
       "remainingPrefectures": "{count} more prefectures"
     },
     "filter": {
-      "label": "Badges to show",
+      "label": "Achievements to show",
       "all": "All",
-      "earned": "Earned",
-      "unearned": "Not earned"
+      "earned": "Unlocked",
+      "unearned": "Locked"
     },
-    "titleOf": "{name}'s badges",
+    "titleOf": "{name}'s achievements",
     "holderRate": "{rate} of players",
-    "noTitle": "No title",
+    "noTitle": "No achievement",
     "points": "{points} pt",
-    "earnedCount": "{earned}/{total} earned",
+    "earnedCount": "{earned}/{total} unlocked",
     "levelProgress": "Level {level} ({current}/{span} pt to next level)",
     "levelDetail": "Lv.{level} · {points} pt · {remaining} pt to next level",
-    "rarityCount": "{rarity} earned",
-    "equipped": "Equipped as title",
-    "equipHint": "Click to equip as title",
-    "titleSelectedHint": "Click an earned grade to change your title. Click the equipped one again to go back to automatic.",
-    "titleAutoHint": "Your rarest grade is shown as your title automatically. Click an earned grade to pin it.",
+    "rarityCount": "{rarity} unlocked",
+    "equipped": "Featured",
+    "equipHint": "Click to feature",
+    "titleSelectedHint": "Click an unlocked grade to change your featured achievement. Click the featured one again to go back to automatic.",
+    "titleAutoHint": "Your rarest grade is featured automatically. Click an unlocked grade to pin it.",
     "resetTitle": "Use automatic"
   },
   "SeichiMapAchievementAdmin": {
-    "title": "Badge sync",
-    "description": "Rebuilds badge target locations and prefectures from the latest map and re-evaluates every user's badges. Earned badges are never removed.",
+    "title": "Achievement sync",
+    "description": "Rebuilds achievement target locations and prefectures from the latest map and re-evaluates every user's achievements. Unlocked achievements are never removed.",
     "preview": "Check target locations",
     "sync": "Sync and re-evaluate",
     "syncing": "Syncing… (prefecture lookup can take about a minute)",
@@ -2768,9 +2768,9 @@
     "notSynced": "Not synced yet",
     "kmlChanged": "The map has changed since the last sync",
     "kmlUnchanged": "No changes since the last sync",
-    "overlapWarning": "Some badges have so few locations that grades with the same count were merged automatically (numbers are grade levels).",
-    "denominators": "Target locations per badge",
-    "achievement": "Badge",
+    "overlapWarning": "Some achievements have so few locations that grades with the same count were merged automatically (numbers are grade levels).",
+    "denominators": "Target locations per achievement",
+    "achievement": "Achievement",
     "denominator": "Targets",
     "synced": "Synced ({locationCount} locations, {awardedCount} new grades awarded).",
     "geocodePending": "{count} locations still have no prefecture. Please sync again.",
@@ -2780,7 +2780,7 @@
       "conflict": "Another sync is running. Please try again later.",
       "kml_unavailable": "Could not fetch the latest KML. Please try again.",
       "invalid_kml": "The KML has no valid locations or contains invalid or duplicate locations. Nothing was synced.",
-      "invalid_master": "The badge master data is invalid.",
+      "invalid_master": "The achievement master data is invalid.",
       "storage_failed": "Failed to read from or write to the database.",
       "request_failed": "The request failed or its result could not be confirmed."
     }

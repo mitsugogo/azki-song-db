@@ -2705,7 +2705,7 @@
     }
   },
   "SeichiMapAchievements": {
-    "title": "聖地マップのバッジ",
+    "title": "バッジ",
     "notReady": "バッジは準備中です。しばらくしてからもう一度開いてください。",
     "preparing": "準備中",
     "progressLabel": "次のグレードまでの進捗",
@@ -2730,12 +2730,12 @@
     },
     "errors": {
       "loadFailed": "バッジを取得できませんでした。",
-      "titleFailed": "称号を変更できませんでした。"
+      "titleFailed": "表示するバッジを変更できませんでした。"
     },
     "filterMap": "地図で見る",
     "filterMapLabel": "{name}の対象地点を地図で見る",
     "nextTargets": {
-      "title": "次に狙えるバッジ",
+      "title": "達成間近のバッジ",
       "remainingLocations": "あと{count}箇所",
       "remainingPrefectures": "あと{count}都道府県"
     },
@@ -2747,16 +2747,16 @@
     },
     "titleOf": "{name}さんのバッジ",
     "holderRate": "取得率 {rate}",
-    "noTitle": "称号なし",
+    "noTitle": "バッジなし",
     "points": "{points} pt",
     "earnedCount": "{earned}/{total} 獲得",
     "levelProgress": "レベル {level}（次のレベルまで {current}/{span} pt）",
     "levelDetail": "Lv.{level} · {points} pt · 次のレベルまで {remaining} pt",
     "rarityCount": "{rarity} の獲得数",
-    "equipped": "称号に設定中",
-    "equipHint": "押すと称号に設定",
-    "titleSelectedHint": "獲得したグレードを押すと称号を変更できます。設定中の称号をもう一度押すと自動に戻ります。",
-    "titleAutoHint": "いちばんレアなグレードを称号として自動で表示しています。獲得したグレードを押すと固定できます。",
+    "equipped": "表示中",
+    "equipHint": "押すと表示するバッジに設定",
+    "titleSelectedHint": "獲得したグレードを押すと、表示するバッジを変更できます。表示中のバッジをもう一度押すと自動に戻ります。",
+    "titleAutoHint": "いちばんレアなグレードのバッジを自動で表示しています。獲得したグレードを押すと固定できます。",
     "resetTitle": "自動に戻す"
   },
   "SeichiMapAchievementAdmin": {
