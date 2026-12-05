@@ -41,7 +41,6 @@ import {
   ThemeIcon,
   Title,
   Tooltip,
-  UnstyledButton,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
@@ -65,7 +64,6 @@ import {
   FiMinimize,
   FiSearch,
   FiShare2,
-  FiTrash2,
 } from "react-icons/fi";
 import { DatePickerInput } from "@mantine/dates";
 import { Link } from "@/i18n/navigation";
@@ -1755,9 +1753,6 @@ export default function SeichiMapCompleteClient({
   const progressTitle = isSharedView
     ? t("progress.sharedTitle", { nickname: sharedViewNickname })
     : t("progress.title");
-  const recordedListTitle = isSharedView
-    ? t("list.sharedRecordedTitle", { nickname: sharedViewNickname })
-    : t("list.recordedTitle");
   const uncategorizedLayerName = t("list.uncategorized");
 
   useEffect(() => {
@@ -2330,9 +2325,24 @@ export default function SeichiMapCompleteClient({
     visitedSearchQuery,
   ]);
 
-  const visibleVisited = useMemo(() => {
-    return filteredVisited.slice(0, visibleVisitedCount);
-  }, [filteredVisited, visibleVisitedCount]);
+  // 訪問済みの一覧は訪問日ごとにまとめる（並び順はそのまま、続けて同じ日のものを 1 つの見出しにする）
+  const visibleVisitedGroups = useMemo(() => {
+    const groups: { date: string; items: VisitedItem[] }[] = [];
+    for (const item of filteredVisited.slice(0, visibleVisitedCount)) {
+      const date = new Date(item.visitedAt).toLocaleDateString(htmlLocale);
+      const last = groups[groups.length - 1];
+      if (last?.date === date) {
+        last.items.push(item);
+      } else {
+        groups.push({ date, items: [item] });
+      }
+    }
+    return groups;
+  }, [filteredVisited, htmlLocale, visibleVisitedCount]);
+
+  const showMoreVisited = useCallback(() => {
+    setVisibleVisitedCount((current) => current + VISITED_PAGE_SIZE);
+  }, []);
 
   const selectedLocation = useMemo(() => {
     return locations.find((location) => location.id === selectedLocationId);
@@ -5099,18 +5109,6 @@ export default function SeichiMapCompleteClient({
               />
             ) : canViewVisitedList ? (
               <Stack gap="sm" className="min-h-0 flex-1">
-                <Group justify="space-between" align="end">
-                  <Title order={3} size="h5">
-                    {recordedListTitle}
-                  </Title>
-                  <Badge variant="light" color="gray">
-                    {t("list.recordedCount", {
-                      visible: visibleVisited.length,
-                      total: filteredVisited.length,
-                    })}
-                  </Badge>
-                </Group>
-
                 <SeichiMapSearchInput
                   placeholder={t("search.visitedPlaceholder")}
                   initialQuery={visitedSearchQuery}
@@ -5123,118 +5121,97 @@ export default function SeichiMapCompleteClient({
                     {t("list.emptyVisited")}
                   </Text>
                 ) : (
-                  <Stack gap="sm" className="min-h-0 flex-1">
-                    <ScrollArea
-                      className="min-h-0 flex-1"
-                      h="100%"
-                      offsetScrollbars
-                      scrollbarSize={6}
-                    >
-                      <Stack gap="sm" pr="xs">
-                        {visibleVisited.map((item) => (
-                          <UnstyledButton
-                            key={item.id}
-                            component="div"
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => onVisitedItemClick(item)}
-                            style={{ width: "100%", cursor: "pointer" }}
+                  <ScrollArea
+                    className="min-h-0 flex-1"
+                    h="100%"
+                    offsetScrollbars
+                    scrollbarSize={6}
+                  >
+                    <Stack gap={0}>
+                      {visibleVisitedGroups.map(({ date, items }) => (
+                        <Stack key={date} gap={0}>
+                          <Group
+                            className={classes.layerHeader}
+                            justify="space-between"
+                            gap="xs"
+                            px="xs"
+                            py={6}
+                            wrap="nowrap"
                           >
-                            <Paper
-                              withBorder
-                              radius="md"
-                              p="sm"
-                              className="bg-white/80 dark:bg-white/3"
-                            >
-                              <Group
-                                justify="space-between"
-                                align="flex-start"
-                                wrap="nowrap"
-                              >
-                                <Stack gap={4} className="min-w-0 flex-1">
-                                  <Text fw={600} lineClamp={2}>
-                                    {locationById.get(item.locationId)?.name ??
-                                      item.locationName}
+                            <Group gap={6} wrap="nowrap">
+                              <FiCalendar
+                                size={12}
+                                color="var(--mantine-color-pink-7)"
+                                aria-hidden="true"
+                              />
+                              <Text size="xs" fw={700} c="pink.7">
+                                {date}
+                              </Text>
+                            </Group>
+                            <Text size="xs" c="dimmed">
+                              {t("list.count", { count: items.length })}
+                            </Text>
+                          </Group>
+                          {items.map((item) => {
+                            const location =
+                              locationById.get(item.locationId) ??
+                              locationByName.get(item.locationName);
+                            return (
+                              <NavLink
+                                key={item.id}
+                                className={classes.navLink}
+                                variant="light"
+                                color="pink"
+                                active={
+                                  Boolean(location) &&
+                                  selectedLocationId === location?.id
+                                }
+                                onClick={() => onVisitedItemClick(item)}
+                                label={
+                                  <Text size="sm" lineClamp={2}>
+                                    {location?.name ?? item.locationName}
                                   </Text>
-                                  <Group gap={6}>
-                                    <FiCalendar size={12} />
-                                    <Text size="xs" c="dimmed">
-                                      {new Date(
-                                        item.visitedAt,
-                                      ).toLocaleDateString(htmlLocale)}
+                                }
+                                description={
+                                  item.note ? (
+                                    <Text size="xs" c="dimmed" lineClamp={1}>
+                                      {item.note}
                                     </Text>
-                                  </Group>
-                                </Stack>
-                                {canEditVisits ? (
-                                  <Group gap={4} wrap="nowrap">
-                                    <Button
+                                  ) : undefined
+                                }
+                                rightSection={
+                                  item.url ? (
+                                    <ActionIcon
+                                      component="a"
+                                      href={item.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
                                       variant="subtle"
-                                      color="pink"
-                                      size="compact-sm"
-                                      aria-label={t("aria.edit")}
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        onEditVisited(item);
-                                      }}
+                                      color="blue"
+                                      size="lg"
+                                      aria-label={t("list.openPostLink")}
+                                      title={t("list.openPostLink")}
+                                      onClick={(event: React.MouseEvent) =>
+                                        event.stopPropagation()
+                                      }
                                     >
-                                      <FiEdit3 size={14} />
-                                    </Button>
-                                    <Button
-                                      variant="subtle"
-                                      color="red"
-                                      size="compact-sm"
-                                      aria-label={t("aria.delete")}
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        void deleteVisited(item.id);
-                                      }}
-                                    >
-                                      <FiTrash2 size={14} />
-                                    </Button>
-                                  </Group>
-                                ) : null}
-                              </Group>
-                              {item.note ? (
-                                <Text size="sm" mt="xs" lineClamp={3}>
-                                  {item.note}
-                                </Text>
-                              ) : null}
-                              {item.url ? (
-                                <Text
-                                  component="a"
-                                  href={item.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  size="xs"
-                                  c="blue"
-                                  mt={6}
-                                  onClick={(event) => event.stopPropagation()}
-                                >
-                                  <FiExternalLink className="mr-1 inline" />
-                                  {t("list.openPostLink")}
-                                </Text>
-                              ) : null}
-                            </Paper>
-                          </UnstyledButton>
-                        ))}
-                      </Stack>
-                    </ScrollArea>
-
-                    {visibleVisitedCount < filteredVisited.length ? (
-                      <Button
-                        variant="light"
-                        color="gray"
-                        fullWidth
-                        onClick={() =>
-                          setVisibleVisitedCount(
-                            (current) => current + VISITED_PAGE_SIZE,
-                          )
-                        }
-                      >
-                        {t("list.loadMore", { count: VISITED_PAGE_SIZE })}
-                      </Button>
-                    ) : null}
-                  </Stack>
+                                      <FiExternalLink size={16} />
+                                    </ActionIcon>
+                                  ) : undefined
+                                }
+                              />
+                            );
+                          })}
+                        </Stack>
+                      ))}
+                      {visibleVisitedCount < filteredVisited.length ? (
+                        <SeichiMapLoadMoreSentinel
+                          key={visibleVisitedCount}
+                          onVisible={showMoreVisited}
+                        />
+                      ) : null}
+                    </Stack>
+                  </ScrollArea>
                 )}
               </Stack>
             ) : (

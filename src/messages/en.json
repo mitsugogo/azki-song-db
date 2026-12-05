@@ -1709,9 +1709,6 @@
       "layerProgress": "{done} / {total} ({percent}%)",
       "visitedBadge": "Visited",
       "unvisitedBadge": "Not visited",
-      "recordedTitle": "Recorded",
-      "sharedRecordedTitle": "{nickname}'s visited locations",
-      "recordedCount": "{visible} / {total} items",
       "emptyVisited": "No visits recorded yet.",
       "nearbyLoading": "Getting your current location...",
       "nearbySummary": "Within 10 km, nearest first",
@@ -1728,8 +1725,7 @@
         "nw": "northwest"
       },
       "emptyNearby": "No locations found within 10 km.",
-      "openPostLink": "Open post link",
-      "loadMore": "Show {count} more"
+      "openPostLink": "Open post link"
     },
     "popup": {
       "uniqueVisitors": "Visited by {count} people",
@@ -1790,10 +1786,6 @@
       "deleteVisited": "Delete this visit log? This action cannot be undone.",
       "clearItinerary": "Delete all planned stops?",
       "stopSharing": "Stop publishing your visit status? The shared URL will no longer work. Your nickname and ranking visibility setting will be kept."
-    },
-    "aria": {
-      "edit": "Edit",
-      "delete": "Delete"
     },
     "errors": {
       "locationsFetchFailed": "Failed to load the seichi map",

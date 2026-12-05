@@ -1703,9 +1703,6 @@
       "layerProgress": "{done}件 / {total}件 ({percent}%)",
       "visitedBadge": "訪問済",
       "unvisitedBadge": "未訪問",
-      "recordedTitle": "記録済み",
-      "sharedRecordedTitle": "{nickname} さんの訪問済み",
-      "recordedCount": "{visible} / {total} 件",
       "emptyVisited": "まだ記録がありません。",
       "nearbyLoading": "現在地を取得しています...",
       "nearbySummary": "現在地から10km以内・近い順",
@@ -1722,8 +1719,7 @@
         "nw": "北西"
       },
       "emptyNearby": "現在地から10km以内に聖地はありません。",
-      "openPostLink": "投稿リンクを開く",
-      "loadMore": "さらに{count}件表示"
+      "openPostLink": "投稿リンクを開く"
     },
     "popup": {
       "uniqueVisitors": "{count}人が訪問済",
@@ -1784,10 +1780,6 @@
       "deleteVisited": "訪問ログを削除しますか？ この操作は元に戻せません。",
       "clearItinerary": "訪問予定をすべて削除しますか？",
       "stopSharing": "訪問状況の公開を中止しますか？ 共有URLからは閲覧できなくなります。ニックネームとランキング公開設定は維持されます。"
-    },
-    "aria": {
-      "edit": "編集",
-      "delete": "削除"
     },
     "errors": {
       "locationsFetchFailed": "聖地マップの取得に失敗しました",
