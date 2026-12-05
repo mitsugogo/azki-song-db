@@ -8,7 +8,7 @@ import { Link } from "@/i18n/navigation";
 
 type Props = {
   isSharedView: boolean;
-  /** レベル・称号を表示するプレイヤーカード。共有マップでは持ち主のもの。lg 未満は見出しの下に全幅で出す */
+  /** レベル・称号を表示するプレイヤーカード。共有マップでは持ち主のもの。sm 未満は見出しの下に全幅で出す */
   playerCard?: ReactNode;
   onOpenSettings: () => void;
   onOpenShare: () => void;
@@ -52,7 +52,7 @@ export function SeichiMapHeaderActions({
   return (
     <Group gap={4} wrap="nowrap" justify="flex-end" className="shrink-0">
       {playerCard ? (
-        <Box visibleFrom="lg" mr="xs">
+        <Box visibleFrom="sm" mr="xs">
           {playerCard}
         </Box>
       ) : null}

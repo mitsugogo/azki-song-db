@@ -286,14 +286,15 @@
   }
 }
 
-/* 矢印は押せることを示す。スマホでは見出しの下に全幅で置く */
+/* 矢印は押せることを示す */
 .chevron {
   flex: 0 0 auto;
   margin-inline-start: auto;
   color: var(--mantine-color-dimmed);
 }
 
-@media (max-width: 74.99em) {
+/* スマホでは見出しの下に全幅で置く */
+@media (max-width: 47.99em) {
   .card {
     width: 100%;
     max-width: none;

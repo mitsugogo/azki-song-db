@@ -4467,7 +4467,7 @@ export default function SeichiMapCompleteClient({
         ) : null}
 
         {achievementPlayerCard ? (
-          <Box hiddenFrom="lg" mb="xs">
+          <Box hiddenFrom="sm" mb="xs">
             {achievementPlayerCard}
           </Box>
         ) : null}
