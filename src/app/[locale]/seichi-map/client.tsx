@@ -169,6 +169,12 @@ import {
 import { SeichiMapBadgeFilterBar } from "./SeichiMapBadgeFilterBar";
 import { SeichiMapBadgeFilterPicker } from "./SeichiMapBadgeFilterPicker";
 import { SeichiMapSearchInput } from "./SeichiMapSearchInput";
+import { SeichiMapLoadMoreSentinel } from "./SeichiMapLoadMoreSentinel";
+import {
+  SeichiMapHoverTooltip,
+  type SeichiMapHoveredLocation,
+  type SeichiMapHoverTooltipHandle,
+} from "./SeichiMapHoverTooltip";
 
 const SeichiMapItinerary = dynamic(() =>
   import("./SeichiMapItinerary").then((module) => module.SeichiMapItinerary),
@@ -206,12 +212,6 @@ type ArchiveVideoMeta = {
   title: string;
   thumbnailUrl: string;
   streamDateLabel: string | null;
-};
-
-type HoveredLocation = {
-  name: string;
-  x: number;
-  y: number;
 };
 
 type YouTubeVideoInfo = {
@@ -388,6 +388,11 @@ const LEAFLET_CURRENT_LOCATION_PANE = "seichi-current-location";
 const MIN_SHARED_MAP_ZOOM = 1;
 const MAX_SHARED_MAP_ZOOM = 21;
 const VISITED_PAGE_SIZE = 50;
+/**
+ * 地点の一覧で最初に描く件数と、スクロールで読み足す件数。
+ * 全件（1,600件以上）を描くと、ホバーや選択のたびのページの再描画が重くなるため
+ */
+const LOCATION_LIST_PAGE_SIZE = 80;
 const DEFAULT_GOOGLE_MAPS_MAP_ID = "DEMO_MAP_ID";
 const GOOGLE_MAPS_LOADER_VERSION = 3;
 const LAST_VISITED_DATE_STORAGE_KEY = "azki-seichi-map:last-visited-date";
@@ -1419,10 +1424,19 @@ export default function SeichiMapCompleteClient({
   const [selectedVisitedId, setSelectedVisitedId] = useState<string | null>(
     null,
   );
-  const [hoveredLocation, setHoveredLocation] =
-    useState<HoveredLocation | null>(null);
+  // ピンのホバー表示はページの state にせず、表示部品に直接伝える（ページ全体を描き直さない）
+  const hoverTooltipRef = useRef<SeichiMapHoverTooltipHandle | null>(null);
+  const setHoveredLocation = useCallback(
+    (location: SeichiMapHoveredLocation | null) => {
+      hoverTooltipRef.current?.set(location);
+    },
+    [],
+  );
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [visitedSearchQuery, setVisitedSearchQuery] = useState("");
+  const [visibleLocationCount, setVisibleLocationCount] = useState(
+    LOCATION_LIST_PAGE_SIZE,
+  );
   const [visibleVisitedCount, setVisibleVisitedCount] =
     useState(VISITED_PAGE_SIZE);
   const [hiddenLayerNames, setHiddenLayerNames] = useState<string[]>(() =>
@@ -2204,6 +2218,36 @@ export default function SeichiMapCompleteClient({
     });
     return groups;
   }, [filteredLocations, htmlLocale, uncategorizedLayerName]);
+
+  // 検索語や絞り込みを変えたら、一覧の先頭から描き直す。
+  // 訪問を記録しただけ（一覧の中身がわずかに変わる）ではスクロール位置を保つため、件数は戻さない
+  useEffect(() => {
+    setVisibleLocationCount(LOCATION_LIST_PAGE_SIZE);
+  }, [
+    badgeLocationIds,
+    effectiveVisitFilter,
+    hiddenLayerNames,
+    locationSearchQuery,
+  ]);
+
+  // 一覧に描く分だけをレイヤー順に切り出す。レイヤーの見出しの件数は全件で数える
+  const renderedLocationGroups = useMemo(() => {
+    let remaining = visibleLocationCount;
+    const groups: { folder: string; items: LocationOption[] }[] = [];
+    for (const folder of Object.keys(groupedLocations).sort((a, b) =>
+      a.localeCompare(b, htmlLocale),
+    )) {
+      if (remaining <= 0) break;
+      const items = groupedLocations[folder].slice(0, remaining);
+      remaining -= items.length;
+      groups.push({ folder, items });
+    }
+    return groups;
+  }, [groupedLocations, htmlLocale, visibleLocationCount]);
+  const hasMoreLocations = filteredLocations.length > visibleLocationCount;
+  const showMoreLocations = useCallback(() => {
+    setVisibleLocationCount((count) => count + LOCATION_LIST_PAGE_SIZE);
+  }, []);
 
   const filteredVisited = useMemo(() => {
     const query = normalizeSearchText(visitedSearchQuery.trim());
@@ -4623,18 +4667,7 @@ export default function SeichiMapCompleteClient({
             </button>
           ) : null}
           <Box ref={mapElementRef} className="h-full w-full" />
-          {hoveredLocation ? (
-            <Box
-              className="pointer-events-none absolute z-2 max-w-65 -translate-x-1/2 -translate-y-full rounded-md bg-gray-900/92 px-2.5 py-1.5 text-xs font-semibold leading-tight text-white shadow-lg"
-              style={{
-                left: hoveredLocation.x,
-                top: hoveredLocation.y - 12,
-                zIndex: 1000,
-              }}
-            >
-              {hoveredLocation.name}
-            </Box>
-          ) : null}
+          <SeichiMapHoverTooltip ref={hoverTooltipRef} />
           <Box
             className="pointer-events-none absolute inset-0 bg-white/80 dark:bg-gray-900/70"
             style={{
@@ -4775,82 +4808,86 @@ export default function SeichiMapCompleteClient({
                       <Center py="xl">
                         <Loader size="sm" color="pink" />
                       </Center>
-                    ) : Object.keys(groupedLocations).length === 0 ? (
+                    ) : renderedLocationGroups.length === 0 ? (
                       <Text size="sm" c="dimmed" px="xs" py="sm">
                         {t("list.emptyLocations")}
                       </Text>
                     ) : (
-                      Object.keys(groupedLocations)
-                        .sort((a, b) => a.localeCompare(b, htmlLocale))
-                        .map((folder) => (
-                          <Stack key={folder} gap={2}>
-                            <Group
-                              justify="space-between"
-                              gap="xs"
-                              px="xs"
-                              pt="xs"
-                              wrap="nowrap"
-                            >
-                              <Text size="xs" fw={700} c="pink.7" lineClamp={1}>
-                                {folder}
-                              </Text>
-                              <Text size="xs" c="dimmed">
-                                {t("list.layerProgress", {
-                                  done: layerStatsByName.get(folder)?.done ?? 0,
-                                  total:
-                                    layerStatsByName.get(folder)?.total ??
-                                    groupedLocations[folder].length,
-                                  percent: formatCompletionPercent(
-                                    layerStatsByName.get(folder)?.percent ?? 0,
-                                  ),
-                                })}
-                              </Text>
-                            </Group>
-                            <Stack gap={1}>
-                              {groupedLocations[folder].map((item) => {
-                                const visitedLocation = isLocationVisited(item);
-                                return (
-                                  <Box key={item.key}>
-                                    <NavLink
-                                      className={classes.navLink}
-                                      variant="light"
-                                      color="pink"
-                                      active={selectedLocationId === item.id}
-                                      onClick={() => showLocationOnMap(item)}
-                                      label={item.name}
-                                      description={
-                                        item.description ? (
-                                          <Text
-                                            size="xs"
-                                            c="dimmed"
-                                            lineClamp={1}
-                                          >
-                                            {stripHtmlToLines(item.description)}
-                                          </Text>
-                                        ) : undefined
-                                      }
-                                      leftSection={
-                                        <FiMapPin
-                                          size={16}
-                                          color="var(--mantine-color-pink-6)"
-                                          aria-hidden="true"
-                                        />
-                                      }
-                                      rightSection={renderVisitMark(
-                                        item,
-                                        visitedLocation,
-                                      )}
-                                    />
-                                    {selectedLocationId === item.id
-                                      ? renderMobileLocationActions(item)
-                                      : null}
-                                  </Box>
-                                );
+                      renderedLocationGroups.map(({ folder, items }) => (
+                        <Stack key={folder} gap={2}>
+                          <Group
+                            justify="space-between"
+                            gap="xs"
+                            px="xs"
+                            pt="xs"
+                            wrap="nowrap"
+                          >
+                            <Text size="xs" fw={700} c="pink.7" lineClamp={1}>
+                              {folder}
+                            </Text>
+                            <Text size="xs" c="dimmed">
+                              {t("list.layerProgress", {
+                                done: layerStatsByName.get(folder)?.done ?? 0,
+                                total:
+                                  layerStatsByName.get(folder)?.total ??
+                                  groupedLocations[folder].length,
+                                percent: formatCompletionPercent(
+                                  layerStatsByName.get(folder)?.percent ?? 0,
+                                ),
                               })}
-                            </Stack>
+                            </Text>
+                          </Group>
+                          <Stack gap={1}>
+                            {items.map((item) => {
+                              const visitedLocation = isLocationVisited(item);
+                              return (
+                                <Box key={item.key}>
+                                  <NavLink
+                                    className={classes.navLink}
+                                    variant="light"
+                                    color="pink"
+                                    active={selectedLocationId === item.id}
+                                    onClick={() => showLocationOnMap(item)}
+                                    label={item.name}
+                                    description={
+                                      item.description ? (
+                                        <Text
+                                          size="xs"
+                                          c="dimmed"
+                                          lineClamp={1}
+                                        >
+                                          {stripHtmlToLines(item.description)}
+                                        </Text>
+                                      ) : undefined
+                                    }
+                                    leftSection={
+                                      <FiMapPin
+                                        size={16}
+                                        color="var(--mantine-color-pink-6)"
+                                        aria-hidden="true"
+                                      />
+                                    }
+                                    rightSection={renderVisitMark(
+                                      item,
+                                      visitedLocation,
+                                    )}
+                                  />
+                                  {selectedLocationId === item.id
+                                    ? renderMobileLocationActions(item)
+                                    : null}
+                                </Box>
+                              );
+                            })}
                           </Stack>
-                        ))
+                        </Stack>
+                      ))
                     )}
+                    {!loading && !isBadgeFilterLoading && hasMoreLocations ? (
+                      <SeichiMapLoadMoreSentinel
+                        key={visibleLocationCount}
+                        onVisible={showMoreLocations}
+                      />
+                    ) : null}
                   </Stack>
                 </ScrollArea>
               </>
