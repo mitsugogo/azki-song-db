@@ -79,7 +79,7 @@ describe("SeichiMapVisitFilterMenu", () => {
     const onPick = vi.fn();
     renderMenu("all", {
       active: false,
-      pickLabel: "バッジの対象地点で絞り込む…",
+      pickLabel: "バッジで絞り込む",
       clearLabel: "バッジの絞り込みを解除",
       onPick,
       onClear: vi.fn(),
@@ -88,7 +88,7 @@ describe("SeichiMapVisitFilterMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "表示する地点" }));
     fireEvent.click(
       await screen.findByRole("menuitem", {
-        name: "バッジの対象地点で絞り込む…",
+        name: "バッジで絞り込む",
       }),
     );
 
@@ -102,7 +102,7 @@ describe("SeichiMapVisitFilterMenu", () => {
     const onClear = vi.fn();
     renderMenu("all", {
       active: true,
-      pickLabel: "バッジの対象地点で絞り込む…",
+      pickLabel: "バッジで絞り込む",
       clearLabel: "バッジの絞り込みを解除",
       onClear,
     });
@@ -115,7 +115,7 @@ describe("SeichiMapVisitFilterMenu", () => {
     expect(onClear).toHaveBeenCalledTimes(1);
     // バッジの情報がまだ無い（onPick なし）ときは選ぶ項目を隠す
     expect(
-      screen.queryByRole("menuitem", { name: "バッジの対象地点で絞り込む…" }),
+      screen.queryByRole("menuitem", { name: "バッジで絞り込む" }),
     ).not.toBeInTheDocument();
   });
 });

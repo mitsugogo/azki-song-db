@@ -1,11 +1,24 @@
 import type { useTranslations } from "next-intl";
 import type {
   SeichiMapAchievementMetricName,
+  SeichiMapAchievementRarityName,
   SeichiMapAchievementTierDefinition,
   SeichiMapLocalizedText,
 } from "../../types/seichiMapAchievements";
 
 type Translate = ReturnType<typeof useTranslations>;
+
+/** レア度ごとの Mantine の色名。トーストや絞り込み中の枠に使う */
+export const SEICHI_MAP_RARITY_COLORS: Record<
+  SeichiMapAchievementRarityName,
+  string
+> = {
+  N: "gray",
+  R: "blue",
+  SR: "grape",
+  SSR: "yellow",
+  UR: "pink",
+};
 
 export const pickSeichiMapLocalizedText = (
   value: SeichiMapLocalizedText,

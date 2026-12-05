@@ -1605,8 +1605,10 @@
       "rowLabel": "{name}を訪問済みにする"
     },
     "badgeFilter": {
-      "pick": "バッジの対象地点で絞り込む…",
+      "pick": "バッジで絞り込む",
+      "pickerTitle": "バッジで絞り込む",
       "clear": "バッジの絞り込みを解除",
+      "unvisitedOnly": "未訪問",
       "loadFailed": "対象地点を取得できませんでした。"
     },
     "sheet": {
@@ -2730,8 +2732,8 @@
       "loadFailed": "バッジを取得できませんでした。",
       "titleFailed": "称号を変更できませんでした。"
     },
-    "filterMap": "地図で絞り込む",
-    "filterMapLabel": "{name}の対象地点で絞り込む",
+    "filterMap": "地図で見る",
+    "filterMapLabel": "{name}の対象地点を地図で見る",
     "nextTargets": {
       "title": "次に狙えるバッジ",
       "remainingLocations": "あと{count}箇所",

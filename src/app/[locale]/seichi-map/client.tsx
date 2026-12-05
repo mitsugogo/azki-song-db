@@ -30,7 +30,6 @@ import {
   Modal,
   NavLink,
   Paper,
-  Pill,
   Progress,
   Radio,
   ScrollArea,
@@ -159,10 +158,17 @@ import {
 import { SeichiMapPlayerCard } from "./SeichiMapPlayerCard";
 import type {
   SeichiMapAchievementView,
-  SeichiMapLocalizedText,
   SeichiMapUnlockedAchievement,
 } from "../../types/seichiMapAchievements";
 import { pickSeichiMapLocalizedText } from "./achievementText";
+import {
+  getNextSeichiMapAchievementTier,
+  getSeichiMapAchievementDisplayTier,
+  listSeichiMapFilterableAchievements,
+} from "./achievementTargets";
+import { SeichiMapBadgeFilterBar } from "./SeichiMapBadgeFilterBar";
+import { SeichiMapBadgeFilterPicker } from "./SeichiMapBadgeFilterPicker";
+import { SeichiMapSearchInput } from "./SeichiMapSearchInput";
 
 const SeichiMapItinerary = dynamic(() =>
   import("./SeichiMapItinerary").then((module) => module.SeichiMapItinerary),
@@ -282,6 +288,10 @@ type GoogleMapInstance = {
   getZoom: () => number | undefined;
   panTo: (latLng: { lat: number; lng: number }) => void;
   setZoom: (zoom: number) => void;
+  fitBounds: (
+    bounds: { north: number; south: number; east: number; west: number },
+    padding?: { top: number; right: number; bottom: number; left: number },
+  ) => void;
   addListener: (
     eventName: string,
     handler: (event?: GoogleMapMouseEvent) => void,
@@ -372,6 +382,8 @@ const defaultCenter = {
 
 const DEFAULT_MAP_ZOOM = 5;
 const CURRENT_LOCATION_MAP_ZOOM = 15;
+/** バッジの対象地点へ寄せるときの最大ズーム。1箇所だけのときに寄りすぎないようにする */
+const BADGE_FILTER_MAX_ZOOM = 14;
 const LEAFLET_CURRENT_LOCATION_PANE = "seichi-current-location";
 const MIN_SHARED_MAP_ZOOM = 1;
 const MAX_SHARED_MAP_ZOOM = 21;
@@ -1423,7 +1435,17 @@ export default function SeichiMapCompleteClient({
   const [profileInfo, setProfileInfo] = useState<ProfileInfo | null>(null);
   const [profileLookupCompleted, setProfileLookupCompleted] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
-  const [profileNickname, setProfileNickname] = useState("");
+  // ニックネーム入力欄の初期値。入力中の値は profileNicknameDraftRef に持ち、
+  // 1文字ごとにページ全体（地点の一覧を含む）を描き直さないようにする
+  const [profileNickname, setProfileNicknameState] = useState("");
+  const profileNicknameDraftRef = useRef("");
+  const setProfileNickname = useCallback((nickname: string) => {
+    profileNicknameDraftRef.current = nickname;
+    setProfileNicknameState(nickname);
+  }, []);
+  const updateProfileNicknameDraft = useCallback((nickname: string) => {
+    profileNicknameDraftRef.current = nickname;
+  }, []);
   const [nicknamePromptDismissed, setNicknamePromptDismissed] = useState(true);
   const [showNicknameInRanking, setShowNicknameInRanking] = useState(true);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -1449,10 +1471,10 @@ export default function SeichiMapCompleteClient({
   const [visitFilter, setVisitFilter] = useState<SeichiMapVisitFilter>("all");
   // バッジの達成条件の対象地点だけに絞るときの状態。locationIds が null の間は取得中
   const [badgeFilter, setBadgeFilter] = useState<{
-    achievementId: string;
-    name: SeichiMapLocalizedText;
+    achievement: SeichiMapAchievementView;
     locationIds: ReadonlySet<string> | null;
   } | null>(null);
+  const [showBadgePicker, setShowBadgePicker] = useState(false);
   const [isMapProviderMenuOpen, setIsMapProviderMenuOpen] = useState(false);
   const [isIosMapDevice, setIsIosMapDevice] = useState<boolean | null>(null);
   const [isNativeMapFullscreen, setIsNativeMapFullscreen] = useState(false);
@@ -1714,11 +1736,7 @@ export default function SeichiMapCompleteClient({
 
   const startBadgeFilter = useCallback(
     async (achievement: SeichiMapAchievementView) => {
-      setBadgeFilter({
-        achievementId: achievement.id,
-        name: achievement.name,
-        locationIds: null,
-      });
+      setBadgeFilter({ achievement, locationIds: null });
       try {
         const response = await fetch(
           `/api/seichi-map/achievements/${encodeURIComponent(achievement.id)}/locations`,
@@ -1729,14 +1747,14 @@ export default function SeichiMapCompleteClient({
         const ids = new Set(payload.locationIds ?? []);
         // 取得中に別のバッジへ切り替えたり解除したりしていたら、結果は捨てる
         setBadgeFilter((current) =>
-          current?.achievementId === achievement.id
+          current?.achievement.id === achievement.id
             ? { ...current, locationIds: ids }
             : current,
         );
       } catch (error) {
         console.error(error);
         setBadgeFilter((current) =>
-          current?.achievementId === achievement.id ? null : current,
+          current?.achievement.id === achievement.id ? null : current,
         );
         notifications.show({
           color: "red",
@@ -1745,6 +1763,17 @@ export default function SeichiMapCompleteClient({
       }
     },
     [t],
+  );
+
+  // 絞り込んだら、地図が対象地点へ動く様子が見えるようにシートを畳む
+  const applyBadgeFilter = useCallback(
+    (achievement: SeichiMapAchievementView) => {
+      setShowBadgePicker(false);
+      setListMode("locations");
+      setSheetSnap("peek");
+      void startBadgeFilter(achievement);
+    },
+    [startBadgeFilter],
   );
 
   useEffect(() => {
@@ -1960,6 +1989,136 @@ export default function SeichiMapCompleteClient({
       percent: roundCompletionPercent(done, scoped.length),
     };
   }, [badgeLocationIds, isLocationVisited, locations]);
+
+  // 絞り込みに使えるバッジ（専用の選択画面に並べる順）
+  const filterableAchievements = useMemo(
+    () => listSeichiMapFilterableAchievements(achievementData?.items ?? []),
+    [achievementData],
+  );
+  // 訪問を記録すると進捗が変わるので、取り直したバッジの情報があればそちらを使う
+  const badgeAchievement = badgeFilter
+    ? (achievementData?.items.find(
+        (item) => item.id === badgeFilter.achievement.id,
+      ) ?? badgeFilter.achievement)
+    : null;
+  // 次のグレードに届く位置。件数で数えるバッジだけ、対象地点の数に対する割合で示す
+  const badgeNextTierPercent = useMemo(() => {
+    if (!badgeAchievement || !badgeCompletion?.total) return null;
+    if (badgeAchievement.metric !== "LOCATION_COUNT") return null;
+    const required =
+      getNextSeichiMapAchievementTier(badgeAchievement)?.requiredCount ?? null;
+    if (required === null) return null;
+    return (required / badgeCompletion.total) * 100;
+  }, [badgeAchievement, badgeCompletion]);
+
+  // バッジで絞り込む前の地図の表示範囲。絞り込みをやめたときにここへ戻す
+  const viewBeforeBadgeFilterRef = useRef<{
+    lat: number;
+    lng: number;
+    zoom: number;
+  } | null>(null);
+  const isBadgeFilterActive = badgeFilter !== null;
+  const isBadgeFilterLoading =
+    badgeFilter !== null && badgeFilter.locationIds === null;
+
+  // 対象地点が決まったら地図をその範囲へ寄せ、解除したら元の範囲へ戻す。
+  // 地図が動くことで、絞り込みの対象が変わったことを伝える
+  useEffect(() => {
+    if (!mapReady) return;
+    const prefersReducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const leafletMap = isLeafletMapProvider(mapProvider)
+      ? leafletMapRef.current
+      : null;
+    const googleMap = leafletMap ? null : mapRef.current;
+    if (!leafletMap && !googleMap) return;
+
+    if (!badgeLocationIds) {
+      // 取得中は動かさない。解除されたときだけ戻す
+      if (isBadgeFilterActive) return;
+      const saved = viewBeforeBadgeFilterRef.current;
+      viewBeforeBadgeFilterRef.current = null;
+      if (!saved) return;
+      if (leafletMap) {
+        leafletMap.flyTo([saved.lat, saved.lng], saved.zoom, {
+          animate: !prefersReducedMotion,
+          duration: 0.6,
+        });
+      } else if (googleMap) {
+        googleMap.setZoom(saved.zoom);
+        googleMap.panTo({ lat: saved.lat, lng: saved.lng });
+      }
+      return;
+    }
+
+    const targets = filterSeichiMapLocationsByIds(locations, badgeLocationIds);
+    if (targets.length === 0) return;
+
+    if (!viewBeforeBadgeFilterRef.current) {
+      if (leafletMap) {
+        const center = leafletMap.getCenter();
+        viewBeforeBadgeFilterRef.current = {
+          lat: center.lat,
+          lng: center.lng,
+          zoom: leafletMap.getZoom(),
+        };
+      } else if (googleMap) {
+        const center = googleMap.getCenter();
+        const lat =
+          typeof center?.lat === "function" ? center.lat() : center?.lat;
+        const lng =
+          typeof center?.lng === "function" ? center.lng() : center?.lng;
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          viewBeforeBadgeFilterRef.current = {
+            lat: lat as number,
+            lng: lng as number,
+            zoom: googleMap.getZoom() ?? DEFAULT_MAP_ZOOM,
+          };
+        }
+      }
+    }
+
+    const latitudes = targets.map((location) => location.latitude);
+    const longitudes = targets.map((location) => location.longitude);
+    const bounds = {
+      north: Math.max(...latitudes),
+      south: Math.min(...latitudes),
+      east: Math.max(...longitudes),
+      west: Math.min(...longitudes),
+    };
+    // lg 未満ではシートが地図の下側を覆うので、その分だけ下の余白を広く取る
+    const isSheetLayout =
+      window.matchMedia?.("(max-width: 74.99em)").matches ?? false;
+    const padding = {
+      top: 56,
+      right: 40,
+      bottom: isSheetLayout ? 160 : 40,
+      left: 40,
+    };
+
+    if (leafletMap) {
+      leafletMap.flyToBounds(
+        [
+          [bounds.south, bounds.west],
+          [bounds.north, bounds.east],
+        ],
+        {
+          paddingTopLeft: [padding.left, padding.top],
+          paddingBottomRight: [padding.right, padding.bottom],
+          maxZoom: BADGE_FILTER_MAX_ZOOM,
+          animate: !prefersReducedMotion,
+          duration: 0.8,
+        },
+      );
+    } else if (googleMap) {
+      if (targets.length === 1) {
+        googleMap.panTo({ lat: bounds.north, lng: bounds.east });
+        googleMap.setZoom(BADGE_FILTER_MAX_ZOOM);
+      } else {
+        googleMap.fitBounds(bounds, padding);
+      }
+    }
+  }, [badgeLocationIds, isBadgeFilterActive, locations, mapProvider, mapReady]);
 
   const nearbyLocations = useMemo(() => {
     if (!currentPosition) return [];
@@ -2180,7 +2339,7 @@ export default function SeichiMapCompleteClient({
     } catch (error) {
       console.error(error);
     }
-  }, [isSharedView, isSignedIn]);
+  }, [isSharedView, isSignedIn, setProfileNickname]);
 
   useEffect(() => {
     void loadAccountSettings();
@@ -3618,7 +3777,7 @@ export default function SeichiMapCompleteClient({
     );
     setShowNicknameInRanking(profileInfo?.showNicknameInRanking ?? true);
     setProfileErrorMessage(null);
-  }, [profileInfo, shareInfo]);
+  }, [profileInfo, setProfileNickname, shareInfo]);
 
   const openSettingsModal = useCallback(() => {
     resetProfileDraft();
@@ -3659,7 +3818,7 @@ export default function SeichiMapCompleteClient({
   }, [isSharedView, isSignedIn, openSettingsModal]);
 
   const saveProfileSettings = useCallback(async () => {
-    const nickname = profileNickname.trim();
+    const nickname = profileNicknameDraftRef.current.trim();
     if (!nickname) {
       setProfileErrorMessage(t("errors.profileNicknameRequired"));
       return;
@@ -3703,10 +3862,10 @@ export default function SeichiMapCompleteClient({
     } finally {
       setProfileSubmitting(false);
     }
-  }, [profileNickname, showNicknameInRanking, t]);
+  }, [setProfileNickname, showNicknameInRanking, t]);
 
   const saveShareSettings = useCallback(async () => {
-    const nickname = profileNickname.trim();
+    const nickname = profileNicknameDraftRef.current.trim();
     if (!nickname) {
       setProfileErrorMessage(t("errors.profileNicknameRequired"));
       return;
@@ -3750,7 +3909,7 @@ export default function SeichiMapCompleteClient({
     } finally {
       setShareSubmitting(false);
     }
-  }, [profileNickname, showNicknameInRanking, t]);
+  }, [setProfileNickname, showNicknameInRanking, t]);
 
   const copyShareUrl = useCallback(async () => {
     if (!shareInfo) return;
@@ -3948,9 +4107,10 @@ export default function SeichiMapCompleteClient({
         active: badgeFilter !== null,
         pickLabel: t("badgeFilter.pick"),
         clearLabel: t("badgeFilter.clear"),
-        onPick: achievementData?.ready
-          ? () => setShowAchievementsModal(true)
-          : undefined,
+        onPick:
+          achievementData?.ready && filterableAchievements.length > 0
+            ? () => setShowBadgePicker(true)
+            : undefined,
         onClear: clearBadgeFilter,
       }}
       options={[
@@ -3969,41 +4129,59 @@ export default function SeichiMapCompleteClient({
     />
   ) : null;
 
-  const shownCompletion = badgeCompletion ?? completion;
-  const badgeFilterChip = badgeFilter ? (
-    <Pill
-      size="sm"
-      withRemoveButton
-      onRemove={clearBadgeFilter}
-      removeButtonProps={{ "aria-label": t("badgeFilter.clear") }}
-      style={{ maxWidth: "60%" }}
-    >
-      {pickSeichiMapLocalizedText(badgeFilter.name, locale)}
-    </Pill>
-  ) : null;
-
   const layerSummaryLabel = t("layers.summary", {
     visible: layerNames.length - hiddenVisibleLayerCount,
     total: layerNames.length,
   });
+  // バッジで絞り込んでいる間は非表示のレイヤーも対象に含めるので、レイヤーの切り替えは押せなくする
   const layerButton =
-    layerNames.length > 0 && !badgeFilter ? (
+    layerNames.length > 0 ? (
       <Indicator
         color="pink"
         size={8}
         offset={3}
-        disabled={hiddenVisibleLayerCount === 0}
+        disabled={hiddenVisibleLayerCount === 0 || badgeFilter !== null}
       >
         <ActionIcon
           variant="light"
           color="gray"
           aria-label={layerSummaryLabel}
           title={layerSummaryLabel}
+          disabled={badgeFilter !== null}
           onClick={() => setIsLayerDialogOpen(true)}
         >
           <FiLayers size={16} />
         </ActionIcon>
       </Indicator>
+    ) : null;
+
+  const badgeFilterBar =
+    badgeFilter && badgeAchievement ? (
+      <SeichiMapBadgeFilterBar
+        name={pickSeichiMapLocalizedText(badgeAchievement.name, locale)}
+        rarity={
+          getSeichiMapAchievementDisplayTier(badgeAchievement)?.rarity ?? null
+        }
+        loading={badgeFilter.locationIds === null}
+        done={badgeCompletion?.done ?? 0}
+        total={badgeCompletion?.total ?? 0}
+        nextTierPercent={badgeNextTierPercent}
+        unvisited={
+          canViewVisitedList
+            ? {
+                label: t("badgeFilter.unvisitedOnly"),
+                pressed: visitFilter === "unvisited",
+                onToggle: () =>
+                  changeVisitFilter(
+                    visitFilter === "unvisited" ? "all" : "unvisited",
+                  ),
+              }
+            : undefined
+        }
+        clearLabel={t("badgeFilter.clear")}
+        onClear={clearBadgeFilter}
+        trailing={layerButton}
+      />
     ) : null;
 
   const achievementPlayerCard = achievementProfile ? (
@@ -4115,10 +4293,16 @@ export default function SeichiMapCompleteClient({
           onSelectTitle={(selection) => void updateAchievementTitle(selection)}
           onFilterMap={(achievement) => {
             setShowAchievementsModal(false);
-            setListMode("locations");
-            setSheetSnap((current) => (current === "peek" ? "half" : current));
-            void startBadgeFilter(achievement);
+            applyBadgeFilter(achievement);
           }}
+        />
+        <SeichiMapBadgeFilterPicker
+          opened={showBadgePicker}
+          onClose={() => setShowBadgePicker(false)}
+          title={t("badgeFilter.pickerTitle")}
+          items={filterableAchievements}
+          activeId={badgeFilter?.achievement.id ?? null}
+          onPick={applyBadgeFilter}
         />
 
         {isSharedView ? (
@@ -4196,6 +4380,7 @@ export default function SeichiMapCompleteClient({
       <div
         ref={stageRef}
         className={classes.stage}
+        data-badge-filter={badgeFilter ? "true" : undefined}
         style={
           stageTop === null
             ? undefined
@@ -4482,52 +4667,49 @@ export default function SeichiMapCompleteClient({
             label={t("sheet.toggle")}
           />
           <Stack gap="md" className={classes.sheetBody}>
-            <Stack gap={4} visibleFrom="lg">
-              <Group justify="space-between" align="center">
-                <Title order={2} size="h3">
-                  {progressTitle}
-                </Title>
-                <Group gap={6} wrap="nowrap">
-                  <Badge variant="light" color="gray">
-                    {shownCompletion.done} / {shownCompletion.total}
-                  </Badge>
+            {badgeFilterBar ?? (
+              <>
+                <Stack gap={4} visibleFrom="lg">
+                  <Group justify="space-between" align="center">
+                    <Title order={2} size="h3">
+                      {progressTitle}
+                    </Title>
+                    <Group gap={6} wrap="nowrap">
+                      <Badge variant="light" color="gray">
+                        {completion.done} / {completion.total}
+                      </Badge>
+                      {layerButton}
+                    </Group>
+                  </Group>
+                  <Progress
+                    value={completion.percent}
+                    color="pink"
+                    radius="xl"
+                    size="lg"
+                  />
+                  <Text size="xs" c="dimmed">
+                    {t("progress.percent", { percent: completion.percent })}
+                  </Text>
+                </Stack>
+
+                <Group hiddenFrom="lg" gap="xs" wrap="nowrap">
+                  <Text size="xs" fw={700} className="shrink-0">
+                    {completion.done} / {completion.total}
+                  </Text>
+                  <Progress
+                    value={completion.percent}
+                    color="pink"
+                    radius="xl"
+                    size="sm"
+                    className="min-w-0 flex-1"
+                  />
+                  <Text size="xs" c="dimmed" className="shrink-0">
+                    {completion.percent}%
+                  </Text>
                   {layerButton}
                 </Group>
-              </Group>
-              <Progress
-                value={shownCompletion.percent}
-                color="pink"
-                radius="xl"
-                size="lg"
-              />
-              {badgeFilterChip ? (
-                <Group gap="xs">{badgeFilterChip}</Group>
-              ) : (
-                <Text size="xs" c="dimmed">
-                  {t("progress.percent", { percent: completion.percent })}
-                </Text>
-              )}
-            </Stack>
-
-            <Group hiddenFrom="lg" gap="xs" wrap="nowrap">
-              {badgeFilterChip}
-              <Text size="xs" fw={700} className="shrink-0">
-                {shownCompletion.done} / {shownCompletion.total}
-              </Text>
-              <Progress
-                value={shownCompletion.percent}
-                color="pink"
-                radius="xl"
-                size="sm"
-                className="min-w-0 flex-1"
-              />
-              {badgeFilterChip ? null : (
-                <Text size="xs" c="dimmed" className="shrink-0">
-                  {completion.percent}%
-                </Text>
-              )}
-              {layerButton}
-            </Group>
+              </>
+            )}
 
             {
               <Group gap="xs" wrap="nowrap">
@@ -4571,13 +4753,11 @@ export default function SeichiMapCompleteClient({
             {listMode === "locations" ? (
               <>
                 <Group gap="xs" wrap="nowrap">
-                  <TextInput
+                  <SeichiMapSearchInput
                     aria-label={t("search.locationLabel")}
                     placeholder={t("search.locationPlaceholder")}
-                    value={locationSearchQuery}
-                    onChange={(event) =>
-                      setLocationSearchQuery(event.target.value)
-                    }
+                    initialQuery={locationSearchQuery}
+                    onSearch={setLocationSearchQuery}
                     leftSection={<FiSearch size={16} />}
                     className="min-w-0 flex-1"
                   />
@@ -4591,7 +4771,7 @@ export default function SeichiMapCompleteClient({
                   scrollbarSize={6}
                 >
                   <Stack gap="sm">
-                    {loading ? (
+                    {loading || isBadgeFilterLoading ? (
                       <Center py="xl">
                         <Loader size="sm" color="pink" />
                       </Center>
@@ -4803,12 +4983,10 @@ export default function SeichiMapCompleteClient({
                   </Badge>
                 </Group>
 
-                <TextInput
+                <SeichiMapSearchInput
                   placeholder={t("search.visitedPlaceholder")}
-                  value={visitedSearchQuery}
-                  onChange={(event) =>
-                    setVisitedSearchQuery(event.target.value)
-                  }
+                  initialQuery={visitedSearchQuery}
+                  onSearch={setVisitedSearchQuery}
                   leftSection={<FiSearch size={16} />}
                 />
 
@@ -4992,7 +5170,7 @@ export default function SeichiMapCompleteClient({
           </Text>
           <SeichiMapNicknameSettingsFields
             nickname={profileNickname}
-            onNicknameChange={setProfileNickname}
+            onNicknameChange={updateProfileNicknameDraft}
             showNicknameInRanking={showNicknameInRanking}
             onShowNicknameInRankingChange={setShowNicknameInRanking}
           />
@@ -5032,7 +5210,7 @@ export default function SeichiMapCompleteClient({
           </Text>
           <SeichiMapNicknameSettingsFields
             nickname={profileNickname}
-            onNicknameChange={setProfileNickname}
+            onNicknameChange={updateProfileNicknameDraft}
             showNicknameInRanking={showNicknameInRanking}
             onShowNicknameInRankingChange={setShowNicknameInRanking}
             showShareNotice

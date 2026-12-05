@@ -1610,8 +1610,10 @@
       "rowLabel": "Mark {name} as visited"
     },
     "badgeFilter": {
-      "pick": "Filter by a badge’s locations…",
+      "pick": "Filter by badge",
+      "pickerTitle": "Filter by badge",
       "clear": "Clear badge filter",
+      "unvisitedOnly": "Unvisited",
       "loadFailed": "Could not load the target locations."
     },
     "sheet": {
@@ -2729,7 +2731,7 @@
       "titleFailed": "Could not change your title."
     },
     "filterMap": "Show on map",
-    "filterMapLabel": "Filter by locations for {name}",
+    "filterMapLabel": "Show locations for {name} on the map",
     "nextTargets": {
       "title": "Closest badges",
       "remainingLocations": "{count} more places",

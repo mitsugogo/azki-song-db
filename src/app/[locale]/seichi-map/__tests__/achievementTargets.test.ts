@@ -5,6 +5,9 @@ import type {
 } from "../../../types/seichiMapAchievements";
 import {
   filterSeichiMapAchievements,
+  getNextSeichiMapAchievementTier,
+  getSeichiMapAchievementDisplayTier,
+  listSeichiMapFilterableAchievements,
   pickNextSeichiMapTargets,
 } from "../achievementTargets";
 
@@ -34,6 +37,7 @@ const achievement = (
   metric: "LOCATION_COUNT",
   progressCount,
   denominator,
+  targetsAll: false,
   tiers,
 });
 
@@ -103,5 +107,43 @@ describe("filterSeichiMapAchievements", () => {
     expect(filterSeichiMapAchievements(items, "all")).toEqual(items);
     expect(filterSeichiMapAchievements(items, "earned")).toEqual([earned]);
     expect(filterSeichiMapAchievements(items, "unearned")).toEqual([notEarned]);
+  });
+});
+
+describe("getNextSeichiMapAchievementTier", () => {
+  it("未獲得で、まだ届いていない最初のグレードを返す", () => {
+    const item = achievement("a", 5, 100, [
+      tier(1, 1, "2026-01-01"),
+      tier(2, 5),
+      tier(3, 10),
+    ]);
+    // 件数は届いているが未記録のグレード（level 2）は飛ばす
+    expect(getNextSeichiMapAchievementTier(item)?.level).toBe(3);
+  });
+
+  it("すべて獲得済みなら null を返し、表示には最後のグレードを使う", () => {
+    const item = achievement("a", 10, 10, [
+      tier(1, 5, "2026-01-01"),
+      tier(2, 10, "2026-01-02"),
+    ]);
+    expect(getNextSeichiMapAchievementTier(item)).toBeNull();
+    expect(getSeichiMapAchievementDisplayTier(item)?.level).toBe(2);
+  });
+});
+
+describe("listSeichiMapFilterableAchievements", () => {
+  it("絞り込めるバッジだけを、次のグレードに近い順に並べ、獲得し終えたものは最後にする", () => {
+    const items = [
+      achievement("done", 10, 10, [tier(1, 10, "2026-01-01")]),
+      achievement("zero", 0, 10, [tier(1, 10)]),
+      achievement("near", 9, 10, [tier(1, 10)]),
+      achievement("preparing", 0, 0, [tier(1, null)]),
+      { ...achievement("all", 5, 10, [tier(1, 10)]), targetsAll: true },
+      achievement("mid", 5, 10, [tier(1, 10)]),
+    ];
+
+    expect(
+      listSeichiMapFilterableAchievements(items).map(({ id }) => id),
+    ).toEqual(["near", "mid", "zero", "done"]);
   });
 });

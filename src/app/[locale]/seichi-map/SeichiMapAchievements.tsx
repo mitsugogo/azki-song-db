@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActionIcon,
   Alert,
   Button,
   Center,
@@ -21,7 +22,6 @@ import { notifications } from "@mantine/notifications";
 import { useLocale, useTranslations } from "next-intl";
 import { FiAward, FiMapPin } from "react-icons/fi";
 import type {
-  SeichiMapAchievementRarityName,
   SeichiMapAchievementsResponse,
   SeichiMapAchievementTierView,
   SeichiMapAchievementTitle,
@@ -33,6 +33,7 @@ import {
   formatSeichiMapAchievementTier,
   formatSeichiMapHolderRate,
   pickSeichiMapLocalizedText,
+  SEICHI_MAP_RARITY_COLORS,
 } from "./achievementText";
 import {
   SeichiMapProfileSummary,
@@ -40,7 +41,9 @@ import {
 } from "./SeichiMapPlayerCard";
 import classes from "./SeichiMapRarity.module.css";
 import {
+  canFilterSeichiMapByAchievement,
   filterSeichiMapAchievements,
+  getNextSeichiMapAchievementTier,
   pickNextSeichiMapTargets,
   type SeichiMapAchievementFilter,
   type SeichiMapNextTarget,
@@ -52,14 +55,6 @@ export {
 } from "./achievementText";
 
 const MAX_INDIVIDUAL_TOASTS = 3;
-
-const RARITY_TOAST_COLORS: Record<SeichiMapAchievementRarityName, string> = {
-  N: "gray",
-  R: "blue",
-  SR: "grape",
-  SSR: "yellow",
-  UR: "pink",
-};
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -95,7 +90,7 @@ export function notifySeichiMapAchievementsUnlocked(
     notifications.show({
       title: t("toast.unlockedTitle"),
       message: toLabel(item),
-      color: RARITY_TOAST_COLORS[item.rarity],
+      color: SEICHI_MAP_RARITY_COLORS[item.rarity],
       icon: <FiAward size={18} />,
       autoClose: item.rarity === "UR" || item.rarity === "SSR" ? 9000 : 6000,
     });
@@ -245,12 +240,7 @@ export function useSeichiMapAchievements({
 }
 
 const getNextRequiredCount = (achievement: SeichiMapAchievementView) =>
-  achievement.tiers.find(
-    (tier) =>
-      tier.requiredCount !== null &&
-      !tier.achievedAt &&
-      tier.requiredCount > achievement.progressCount,
-  )?.requiredCount ?? null;
+  getNextSeichiMapAchievementTier(achievement)?.requiredCount ?? null;
 
 const isEquipped = (
   title: SeichiMapAchievementTitle | null | undefined,
@@ -394,11 +384,11 @@ function AchievementCard({
             aria-label={t("progressLabel")}
           />
         ) : null}
-        {!preparing && !achievement.targetsAll && onFilterMap ? (
+        {canFilterSeichiMapByAchievement(achievement) && onFilterMap ? (
           <Button
             size="compact-xs"
-            variant="subtle"
-            color="gray"
+            variant="light"
+            color="pink"
             w="fit-content"
             leftSection={<FiMapPin size={12} />}
             aria-label={t("filterMapLabel", {
@@ -442,7 +432,13 @@ function AchievementCard({
 }
 
 /** あと少しで獲得できるバッジ。次に何を狙えばよいかを最上部で示す */
-function NextTargets({ targets }: { targets: SeichiMapNextTarget[] }) {
+function NextTargets({
+  targets,
+  onFilterMap,
+}: {
+  targets: SeichiMapNextTarget[];
+  onFilterMap?: (achievement: SeichiMapAchievementView) => void;
+}) {
   const t = useTranslations("SeichiMapAchievements");
   const locale = useLocale();
   if (targets.length === 0) return null;
@@ -464,16 +460,39 @@ function NextTargets({ targets }: { targets: SeichiMapNextTarget[] }) {
                   {formatSeichiMapAchievementTier(t, tier, achievement.metric)}
                 </Text>
               </Group>
-              <Text
-                size="xs"
-                c="pink"
-                fw={700}
-                style={{ whiteSpace: "nowrap" }}
-              >
-                {achievement.metric === "PREFECTURE_COUNT"
-                  ? t("nextTargets.remainingPrefectures", { count: remaining })
-                  : t("nextTargets.remainingLocations", { count: remaining })}
-              </Text>
+              <Group gap={4} wrap="nowrap">
+                <Text
+                  size="xs"
+                  c="pink"
+                  fw={700}
+                  style={{ whiteSpace: "nowrap" }}
+                >
+                  {achievement.metric === "PREFECTURE_COUNT"
+                    ? t("nextTargets.remainingPrefectures", {
+                        count: remaining,
+                      })
+                    : t("nextTargets.remainingLocations", {
+                        count: remaining,
+                      })}
+                </Text>
+                {canFilterSeichiMapByAchievement(achievement) && onFilterMap ? (
+                  <ActionIcon
+                    size="sm"
+                    variant="light"
+                    color="pink"
+                    aria-label={t("filterMapLabel", {
+                      name: pickSeichiMapLocalizedText(
+                        achievement.name,
+                        locale,
+                      ),
+                    })}
+                    title={t("filterMap")}
+                    onClick={() => onFilterMap(achievement)}
+                  >
+                    <FiMapPin size={14} />
+                  </ActionIcon>
+                ) : null}
+              </Group>
             </Group>
             <Progress
               value={ratio * 100}
@@ -572,7 +591,7 @@ export function SeichiMapAchievementsModal({
                 ) : null}
               </Group>
             ) : null}
-            <NextTargets targets={nextTargets} />
+            <NextTargets targets={nextTargets} onFilterMap={onFilterMap} />
             <SegmentedControl
               size="xs"
               fullWidth

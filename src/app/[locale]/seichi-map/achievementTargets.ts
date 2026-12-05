@@ -65,3 +65,67 @@ export function filterSeichiMapAchievements(
     filter === "earned" ? hasEarned(item) : !hasEarned(item),
   );
 }
+
+/** 次に狙うグレード（まだ獲得しておらず、今の進捗では届いていない最初のグレード）。無ければ null */
+export function getNextSeichiMapAchievementTier(
+  achievement: SeichiMapAchievementView,
+): SeichiMapAchievementTierView | null {
+  return (
+    achievement.tiers.find(
+      (tier) =>
+        tier.requiredCount !== null &&
+        !tier.achievedAt &&
+        tier.requiredCount > achievement.progressCount,
+    ) ?? null
+  );
+}
+
+/** 一覧で見せるレア度。次に狙うグレードのもの、すべて獲得済みなら最後のグレードのもの */
+export function getSeichiMapAchievementDisplayTier(
+  achievement: SeichiMapAchievementView,
+): SeichiMapAchievementTierView | null {
+  return (
+    getNextSeichiMapAchievementTier(achievement) ??
+    achievement.tiers.at(-1) ??
+    null
+  );
+}
+
+/** 対象地点で絞り込めるバッジか。全地点が対象のものと準備中（分母 0）のものは絞り込めない */
+export const canFilterSeichiMapByAchievement = (
+  achievement: SeichiMapAchievementView,
+) => !achievement.targetsAll && achievement.denominator > 0;
+
+/**
+ * 地図の絞り込みに使えるバッジを、次のグレードにあと少しで届くものから並べる。
+ * すべてのグレードを獲得したバッジは最後に回す。同じ順位なら元の並び順を保つ。
+ */
+export function listSeichiMapFilterableAchievements(
+  items: readonly SeichiMapAchievementView[],
+): SeichiMapAchievementView[] {
+  const ranked = items
+    .filter(canFilterSeichiMapByAchievement)
+    .map((achievement, index) => {
+      const next = getNextSeichiMapAchievementTier(achievement);
+      const required = next?.requiredCount ?? null;
+      return {
+        achievement,
+        index,
+        completed: next === null,
+        ratio: required ? achievement.progressCount / required : 0,
+        remaining: required
+          ? required - achievement.progressCount
+          : Number.POSITIVE_INFINITY,
+      };
+    });
+
+  return ranked
+    .sort(
+      (left, right) =>
+        Number(left.completed) - Number(right.completed) ||
+        right.ratio - left.ratio ||
+        left.remaining - right.remaining ||
+        left.index - right.index,
+    )
+    .map(({ achievement }) => achievement);
+}

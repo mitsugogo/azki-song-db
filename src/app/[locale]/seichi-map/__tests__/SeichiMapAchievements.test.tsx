@@ -6,6 +6,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -24,6 +25,11 @@ vi.mock("@mantine/notifications", () => ({
 vi.mock("@mantine/core", () => {
   const Box = ({ children }: any) => <div>{children}</div>;
   return {
+    ActionIcon: ({ children, onClick, ...props }: any) => (
+      <button type="button" onClick={onClick} aria-label={props["aria-label"]}>
+        {children}
+      </button>
+    ),
     Alert: ({ children }: any) => <div role="alert">{children}</div>,
     Button: ({ children, onClick, disabled, ...props }: any) => (
       <button
@@ -586,7 +592,7 @@ describe("SeichiMapAchievements", () => {
     expect(screen.queryByText("未獲得のバッジ")).not.toBeInTheDocument();
   });
 
-  it("onFilterMap を渡すと、準備中でないバッジに「地図で絞り込む」を出す", () => {
+  it("onFilterMap を渡すと、準備中でないバッジに「地図で見る」を出す", () => {
     const onFilterMap = vi.fn();
     const target = item();
     const preparing = item({
@@ -619,7 +625,29 @@ describe("SeichiMapAchievements", () => {
     expect(onFilterMap).toHaveBeenCalledWith(target);
   });
 
-  it("onFilterMap が無ければ「地図で絞り込む」は出さない", () => {
+  it("次に狙えるバッジからも地図で対象地点を見られる", () => {
+    const onFilterMap = vi.fn();
+    const target = item();
+    render(
+      <SeichiMapAchievementsModal
+        opened
+        onClose={vi.fn()}
+        loading={false}
+        error={false}
+        editable
+        onFilterMap={onFilterMap}
+        data={response({ items: [target] })}
+      />,
+    );
+
+    const region = screen.getByRole("region", { name: "nextTargets.title" });
+    fireEvent.click(
+      within(region).getByRole("button", { name: /filterMapLabel/ }),
+    );
+    expect(onFilterMap).toHaveBeenCalledWith(target);
+  });
+
+  it("onFilterMap が無ければ「地図で見る」は出さない", () => {
     render(
       <SeichiMapAchievementsModal
         opened

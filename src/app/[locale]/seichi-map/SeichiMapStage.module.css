@@ -11,6 +11,11 @@
   margin-bottom: 0;
 }
 
+/* バッジで絞り込み中は進捗の行が少し高くなるので、peek でもタブまで見えるように広げる */
+.stage[data-badge-filter] {
+  --sheet-peek: calc(132px + env(safe-area-inset-bottom, 0px));
+}
+
 .sheet {
   --sheet-height: var(--sheet-peek);
   position: absolute;
@@ -77,6 +82,10 @@
     --sheet-peek: calc(88px + env(safe-area-inset-bottom, 0px));
     height: calc(100dvh - 16px);
     min-height: 0;
+  }
+
+  .stage[data-badge-filter] {
+    --sheet-peek: calc(108px + env(safe-area-inset-bottom, 0px));
   }
 }
 
