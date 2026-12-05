@@ -3806,18 +3806,6 @@ export default function SeichiMapCompleteClient({
     ],
   );
 
-  const onEditVisited = useCallback(
-    (item: VisitedItem) => {
-      const location =
-        locationById.get(item.locationId) ??
-        locationByName.get(item.locationName);
-      if (!location) return;
-      showLocationOnMap(location);
-      openRecordModal(location, item);
-    },
-    [locationById, locationByName, openRecordModal, showLocationOnMap],
-  );
-
   const showVisitedItemOnMap = useCallback(
     (item: VisitedItem) => {
       const location =
@@ -3827,17 +3815,6 @@ export default function SeichiMapCompleteClient({
       showLocationOnMap(location);
     },
     [locationById, locationByName, showLocationOnMap],
-  );
-
-  const onVisitedItemClick = useCallback(
-    (item: VisitedItem) => {
-      if (canEditVisits) {
-        onEditVisited(item);
-        return;
-      }
-      showVisitedItemOnMap(item);
-    },
-    [canEditVisits, onEditVisited, showVisitedItemOnMap],
   );
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -5156,50 +5133,54 @@ export default function SeichiMapCompleteClient({
                             const location =
                               locationById.get(item.locationId) ??
                               locationByName.get(item.locationName);
+                            const selected =
+                              Boolean(location) &&
+                              selectedLocationId === location?.id;
                             return (
-                              <NavLink
-                                key={item.id}
-                                className={classes.navLink}
-                                variant="light"
-                                color="pink"
-                                active={
-                                  Boolean(location) &&
-                                  selectedLocationId === location?.id
-                                }
-                                onClick={() => onVisitedItemClick(item)}
-                                label={
-                                  <Text size="sm" lineClamp={2}>
-                                    {location?.name ?? item.locationName}
-                                  </Text>
-                                }
-                                description={
-                                  item.note ? (
-                                    <Text size="xs" c="dimmed" lineClamp={1}>
-                                      {item.note}
+                              <Box key={item.id}>
+                                <NavLink
+                                  className={classes.navLink}
+                                  variant="light"
+                                  color="pink"
+                                  active={selected}
+                                  onClick={() => showVisitedItemOnMap(item)}
+                                  label={
+                                    <Text size="sm" lineClamp={2}>
+                                      {location?.name ?? item.locationName}
                                     </Text>
-                                  ) : undefined
-                                }
-                                rightSection={
-                                  item.url ? (
-                                    <ActionIcon
-                                      component="a"
-                                      href={item.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      variant="subtle"
-                                      color="blue"
-                                      size="lg"
-                                      aria-label={t("list.openPostLink")}
-                                      title={t("list.openPostLink")}
-                                      onClick={(event: React.MouseEvent) =>
-                                        event.stopPropagation()
-                                      }
-                                    >
-                                      <FiExternalLink size={16} />
-                                    </ActionIcon>
-                                  ) : undefined
-                                }
-                              />
+                                  }
+                                  description={
+                                    item.note ? (
+                                      <Text size="xs" c="dimmed" lineClamp={1}>
+                                        {item.note}
+                                      </Text>
+                                    ) : undefined
+                                  }
+                                  rightSection={
+                                    item.url ? (
+                                      <ActionIcon
+                                        component="a"
+                                        href={item.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        variant="subtle"
+                                        color="blue"
+                                        size="lg"
+                                        aria-label={t("list.openPostLink")}
+                                        title={t("list.openPostLink")}
+                                        onClick={(event: React.MouseEvent) =>
+                                          event.stopPropagation()
+                                        }
+                                      >
+                                        <FiExternalLink size={16} />
+                                      </ActionIcon>
+                                    ) : undefined
+                                  }
+                                />
+                                {selected && location
+                                  ? renderMobileLocationActions(location)
+                                  : null}
+                              </Box>
                             );
                           })}
                         </Stack>
