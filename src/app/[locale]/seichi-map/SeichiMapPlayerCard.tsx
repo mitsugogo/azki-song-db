@@ -194,7 +194,10 @@ export function SeichiMapProfileSummary({
         <Group gap="sm">
           {[...SEICHI_MAP_RARITY_ORDER].reverse().map((rarity) => (
             <Tooltip key={rarity} label={t("rarityCount", { rarity })}>
-              <span className={classes.rarityCount}>
+              <span
+                className={classes.rarityCount}
+                data-empty={profile.rarityCounts[rarity] === 0}
+              >
                 <SeichiMapRarityTag rarity={rarity} />
                 {profile.rarityCounts[rarity]}
               </span>

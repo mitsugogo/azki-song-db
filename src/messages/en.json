@@ -2709,10 +2709,6 @@
     "progressLabel": "Progress to the next grade",
     "achievedAt": "Unlocked on {date}",
     "requiredCount": "Unlocks at {count}",
-    "progress": {
-      "locations": "{count} / {total} locations",
-      "prefectures": "{count} / {total} prefectures"
-    },
     "tier": {
       "locations": "{count, plural, one {# spot} other {# spots}}",
       "prefectures": "{count, plural, one {# prefecture} other {# prefectures}}",
@@ -2753,8 +2749,6 @@
     "rarityCount": "{rarity} unlocked",
     "equipped": "Featured",
     "equipHint": "Click to feature",
-    "titleSelectedHint": "Click an unlocked grade to change your featured achievement. Click the featured one again to go back to automatic.",
-    "titleAutoHint": "Your rarest grade is featured automatically. Click an unlocked grade to pin it.",
     "resetTitle": "Use automatic"
   },
   "SeichiMapAchievementAdmin": {

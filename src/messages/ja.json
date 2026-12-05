@@ -900,7 +900,6 @@
         "artTrack": "アートトラック",
         "videoPlaceholder": "動画なし",
         "performanceInfo": "{title}の公演情報",
-
         "overLimit": "現在のお題は最大{count}曲です。選曲をリセットして選び直してください。",
         "songCount": "最大選曲数",
         "countOption": "最大{count}曲",
@@ -2711,10 +2710,6 @@
     "progressLabel": "次のグレードまでの進捗",
     "achievedAt": "{date} に獲得",
     "requiredCount": "{count}件で達成",
-    "progress": {
-      "locations": "{count} / {total} 地点",
-      "prefectures": "{count} / {total} 都道府県"
-    },
     "tier": {
       "locations": "{count}箇所",
       "prefectures": "{count}都道府県",
@@ -2755,8 +2750,6 @@
     "rarityCount": "{rarity} の獲得数",
     "equipped": "表示中",
     "equipHint": "押すと表示するバッジに設定",
-    "titleSelectedHint": "獲得したグレードを押すと、表示するバッジを変更できます。表示中のバッジをもう一度押すと自動に戻ります。",
-    "titleAutoHint": "いちばんレアなグレードのバッジを自動で表示しています。獲得したグレードを押すと固定できます。",
     "resetTitle": "自動に戻す"
   },
   "SeichiMapAchievementAdmin": {

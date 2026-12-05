@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   ActionIcon,
   Alert,
@@ -332,102 +332,93 @@ function AchievementCard({
   const locale = useLocale();
   const preparing = achievement.denominator === 0;
   const nextRequired = getNextRequiredCount(achievement);
+  const goal = nextRequired ?? achievement.denominator;
   const achievedCount = achievement.tiers.filter(
     (tier) => tier.achievedAt,
   ).length;
   const progressValue = nextRequired
     ? Math.min(100, (achievement.progressCount / nextRequired) * 100)
     : 100;
+  const name = pickSeichiMapLocalizedText(achievement.name, locale);
 
   return (
-    <Paper withBorder radius="md" p="sm">
-      <Stack gap={6}>
-        <Group justify="space-between" wrap="nowrap" gap="xs">
-          <Group gap={6} wrap="nowrap">
-            <FiAward
-              size={18}
-              aria-hidden="true"
-              color={
-                achievedCount > 0
-                  ? "var(--mantine-color-pink-6)"
-                  : "var(--mantine-color-gray-5)"
-              }
-            />
-            <Text fw={700} size="sm">
-              {pickSeichiMapLocalizedText(achievement.name, locale)}
-            </Text>
-          </Group>
+    <Stack gap={6} py="xs">
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+          <FiAward
+            size={18}
+            aria-hidden="true"
+            style={{ flexShrink: 0 }}
+            color={
+              achievedCount > 0
+                ? "var(--mantine-color-pink-6)"
+                : "var(--mantine-color-gray-5)"
+            }
+          />
+          <Text fw={700} size="sm" lineClamp={1}>
+            {name}
+          </Text>
+        </Group>
+        <Group gap={4} wrap="nowrap">
           <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
             {preparing
               ? t("preparing")
-              : achievement.metric === "PREFECTURE_COUNT"
-                ? t("progress.prefectures", {
-                    count: achievement.progressCount,
-                    total: achievement.denominator,
-                  })
-                : t("progress.locations", {
-                    count: achievement.progressCount,
-                    total: achievement.denominator,
-                  })}
+              : `${achievement.progressCount} / ${goal}`}
           </Text>
+          {canFilterSeichiMapByAchievement(achievement) && onFilterMap ? (
+            <ActionIcon
+              size="sm"
+              variant="subtle"
+              color="pink"
+              aria-label={t("filterMapLabel", { name })}
+              onClick={() => onFilterMap(achievement)}
+            >
+              <FiMapPin size={14} />
+            </ActionIcon>
+          ) : null}
         </Group>
-        {achievement.description ? (
-          <Text size="xs" c="dimmed">
-            {pickSeichiMapLocalizedText(achievement.description, locale)}
-          </Text>
-        ) : null}
-        {!preparing ? (
-          <Progress
-            value={progressValue}
-            size="sm"
-            color="pink"
-            aria-label={t("progressLabel")}
-          />
-        ) : null}
-        {canFilterSeichiMapByAchievement(achievement) && onFilterMap ? (
-          <Button
-            size="compact-xs"
-            variant="light"
-            color="pink"
-            w="fit-content"
-            leftSection={<FiMapPin size={12} />}
-            aria-label={t("filterMapLabel", {
-              name: pickSeichiMapLocalizedText(achievement.name, locale),
-            })}
-            onClick={() => onFilterMap(achievement)}
-          >
-            {t("filterMap")}
-          </Button>
-        ) : null}
-        <Group gap={6}>
-          {achievement.tiers.map((tier) => {
-            const equipped = isEquipped(
-              equippedTitle,
-              achievement.id,
-              tier.level,
-            );
-            return (
-              <TierChip
-                key={tier.level}
-                achievement={achievement}
-                tier={tier}
-                equipped={equipped}
-                selectable={editable && Boolean(tier.achievedAt)}
-                disabled={titleUpdating}
-                onSelect={() =>
-                  onSelectTitle?.(
-                    // 自分で選んだ称号をもう一度押すと自動選択に戻す
-                    equipped && titleSelected
-                      ? null
-                      : { achievementId: achievement.id, level: tier.level },
-                  )
-                }
-              />
-            );
-          })}
-        </Group>
-      </Stack>
-    </Paper>
+      </Group>
+      {achievement.description ? (
+        <Text size="xs" c="dimmed" lineClamp={1}>
+          {pickSeichiMapLocalizedText(achievement.description, locale)}
+        </Text>
+      ) : null}
+      {!preparing ? (
+        <Progress
+          value={progressValue}
+          size="xs"
+          color={nextRequired ? "pink" : "teal"}
+          aria-label={t("progressLabel")}
+        />
+      ) : null}
+      <Group gap={6}>
+        {achievement.tiers.map((tier) => {
+          const equipped = isEquipped(
+            equippedTitle,
+            achievement.id,
+            tier.level,
+          );
+          return (
+            <TierChip
+              key={tier.level}
+              achievement={achievement}
+              tier={tier}
+              equipped={equipped}
+              selectable={editable && Boolean(tier.achievedAt)}
+              disabled={titleUpdating}
+              onSelect={() =>
+                onSelectTitle?.(
+                  // 自分で選んだ称号をもう一度押すと自動選択に戻す
+                  equipped && titleSelected
+                    ? null
+                    : { achievementId: achievement.id, level: tier.level },
+                )
+              }
+            />
+          );
+        })}
+      </Group>
+    </Stack>
   );
 }
 
@@ -448,61 +439,69 @@ function NextTargets({
       <Text fw={700} size="sm">
         {t("nextTargets.title")}
       </Text>
-      {targets.map(({ achievement, tier, remaining, ratio }) => (
-        <Paper key={achievement.id} withBorder radius="md" p="xs">
-          <Stack gap={4}>
-            <Group justify="space-between" wrap="nowrap" gap="xs">
-              <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
-                <SeichiMapRarityTag rarity={tier.rarity} />
-                <Text size="sm" fw={600} lineClamp={1}>
-                  {pickSeichiMapLocalizedText(achievement.name, locale)}
-                  {" · "}
-                  {formatSeichiMapAchievementTier(t, tier, achievement.metric)}
-                </Text>
-              </Group>
-              <Group gap={4} wrap="nowrap">
-                <Text
-                  size="xs"
-                  c="pink"
-                  fw={700}
-                  style={{ whiteSpace: "nowrap" }}
-                >
-                  {achievement.metric === "PREFECTURE_COUNT"
-                    ? t("nextTargets.remainingPrefectures", {
-                        count: remaining,
-                      })
-                    : t("nextTargets.remainingLocations", {
-                        count: remaining,
-                      })}
-                </Text>
-                {canFilterSeichiMapByAchievement(achievement) && onFilterMap ? (
-                  <ActionIcon
-                    size="sm"
-                    variant="light"
-                    color="pink"
-                    aria-label={t("filterMapLabel", {
-                      name: pickSeichiMapLocalizedText(
-                        achievement.name,
-                        locale,
-                      ),
-                    })}
-                    title={t("filterMap")}
-                    onClick={() => onFilterMap(achievement)}
+      <Paper withBorder radius="md" px="xs">
+        {targets.map(({ achievement, tier, remaining, ratio }, index) => (
+          <Fragment key={achievement.id}>
+            {index > 0 ? <Divider /> : null}
+            <Stack gap={4} py="xs">
+              <Group justify="space-between" wrap="nowrap" gap="xs">
+                <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+                  <SeichiMapRarityTag rarity={tier.rarity} />
+                  <Text size="sm" fw={600} lineClamp={1}>
+                    {pickSeichiMapLocalizedText(achievement.name, locale)}
+                    {" · "}
+                    {formatSeichiMapAchievementTier(
+                      t,
+                      tier,
+                      achievement.metric,
+                    )}
+                  </Text>
+                </Group>
+                <Group gap={4} wrap="nowrap">
+                  <Text
+                    size="xs"
+                    c="pink"
+                    fw={700}
+                    style={{ whiteSpace: "nowrap" }}
                   >
-                    <FiMapPin size={14} />
-                  </ActionIcon>
-                ) : null}
+                    {achievement.metric === "PREFECTURE_COUNT"
+                      ? t("nextTargets.remainingPrefectures", {
+                          count: remaining,
+                        })
+                      : t("nextTargets.remainingLocations", {
+                          count: remaining,
+                        })}
+                  </Text>
+                  {canFilterSeichiMapByAchievement(achievement) &&
+                  onFilterMap ? (
+                    <ActionIcon
+                      size="sm"
+                      variant="light"
+                      color="pink"
+                      aria-label={t("filterMapLabel", {
+                        name: pickSeichiMapLocalizedText(
+                          achievement.name,
+                          locale,
+                        ),
+                      })}
+                      title={t("filterMap")}
+                      onClick={() => onFilterMap(achievement)}
+                    >
+                      <FiMapPin size={14} />
+                    </ActionIcon>
+                  ) : null}
+                </Group>
               </Group>
-            </Group>
-            <Progress
-              value={ratio * 100}
-              size="sm"
-              color="pink"
-              aria-label={t("progressLabel")}
-            />
-          </Stack>
-        </Paper>
-      ))}
+              <Progress
+                value={ratio * 100}
+                size="xs"
+                color="pink"
+                aria-label={t("progressLabel")}
+              />
+            </Stack>
+          </Fragment>
+        ))}
+      </Paper>
     </Stack>
   );
 }
@@ -571,25 +570,17 @@ export function SeichiMapAchievementsModal({
         {data?.ready && profile ? (
           <>
             <SeichiMapProfileSummary profile={profile} />
-            {editable ? (
-              <Group gap="xs" justify="space-between" wrap="wrap">
-                <Text size="xs" c="dimmed">
-                  {profile.titleSelected
-                    ? t("titleSelectedHint")
-                    : t("titleAutoHint")}
-                </Text>
-                {profile.titleSelected ? (
-                  <Button
-                    size="compact-xs"
-                    variant="subtle"
-                    color="gray"
-                    disabled={titleUpdating}
-                    onClick={() => onSelectTitle?.(null)}
-                  >
-                    {t("resetTitle")}
-                  </Button>
-                ) : null}
-              </Group>
+            {editable && profile.titleSelected ? (
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                color="gray"
+                w="fit-content"
+                disabled={titleUpdating}
+                onClick={() => onSelectTitle?.(null)}
+              >
+                {t("resetTitle")}
+              </Button>
             ) : null}
             <NextTargets targets={nextTargets} onFilterMap={onFilterMap} />
             <SegmentedControl
@@ -606,21 +597,24 @@ export function SeichiMapAchievementsModal({
                 { label: t("filter.unearned"), value: "unearned" },
               ]}
             />
-            <Divider />
-            {filterSeichiMapAchievements(data.items, filter).map(
-              (achievement) => (
-                <AchievementCard
-                  key={achievement.id}
-                  achievement={achievement}
-                  equippedTitle={profile.title}
-                  titleSelected={profile.titleSelected}
-                  editable={editable}
-                  titleUpdating={titleUpdating}
-                  onSelectTitle={onSelectTitle}
-                  onFilterMap={onFilterMap}
-                />
-              ),
-            )}
+            <Stack gap={0}>
+              {filterSeichiMapAchievements(data.items, filter).map(
+                (achievement, index) => (
+                  <Fragment key={achievement.id}>
+                    {index > 0 ? <Divider /> : null}
+                    <AchievementCard
+                      achievement={achievement}
+                      equippedTitle={profile.title}
+                      titleSelected={profile.titleSelected}
+                      editable={editable}
+                      titleUpdating={titleUpdating}
+                      onSelectTitle={onSelectTitle}
+                      onFilterMap={onFilterMap}
+                    />
+                  </Fragment>
+                ),
+              )}
+            </Stack>
           </>
         ) : null}
       </Stack>

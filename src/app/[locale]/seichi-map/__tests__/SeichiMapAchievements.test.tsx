@@ -433,7 +433,8 @@ describe("SeichiMapAchievements", () => {
     });
     // 未獲得のグレードは押せない
     expect(screen.queryAllByRole("button", { name: /\(SR\)/ })).toHaveLength(0);
-    expect(screen.getByText("titleAutoHint")).toBeInTheDocument();
+    // 自動で選んでいるときは「自動に戻す」を出さない
+    expect(screen.queryByText("resetTitle")).not.toBeInTheDocument();
 
     rerender(
       <SeichiMapAchievementsModal
