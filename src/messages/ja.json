@@ -1600,8 +1600,7 @@
     "quickRecord": {
       "saved": "訪問を記録しました",
       "undo": "元に戻す",
-      "addNote": "メモを追加",
-      "rowLabel": "{name}を訪問済みにする"
+      "addNote": "メモを追加"
     },
     "badgeFilter": {
       "pick": "バッジで絞り込む",
@@ -1703,6 +1702,7 @@
       "count": "{count} 件",
       "layerProgress": "{done}件 / {total}件 ({percent}%)",
       "visitedBadge": "訪問済",
+      "unvisitedBadge": "未訪問",
       "recordedTitle": "記録済み",
       "sharedRecordedTitle": "{nickname} さんの訪問済み",
       "recordedCount": "{visible} / {total} 件",

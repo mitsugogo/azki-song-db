@@ -1606,8 +1606,7 @@
     "quickRecord": {
       "saved": "Visit recorded",
       "undo": "Undo",
-      "addNote": "Add a note",
-      "rowLabel": "Mark {name} as visited"
+      "addNote": "Add a note"
     },
     "badgeFilter": {
       "pick": "Filter by achievement",
@@ -1709,6 +1708,7 @@
       "count": "{count} items",
       "layerProgress": "{done} / {total} ({percent}%)",
       "visitedBadge": "Visited",
+      "unvisitedBadge": "Not visited",
       "recordedTitle": "Recorded",
       "sharedRecordedTitle": "{nickname}'s visited locations",
       "recordedCount": "{visible} / {total} items",

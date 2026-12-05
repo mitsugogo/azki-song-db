@@ -588,6 +588,40 @@ const stripHtmlToLines = (value: string) => {
     .trim();
 };
 
+const getDescriptionFirstLine = (description?: string | null) =>
+  description
+    ? (stripHtmlToLines(description)
+        .split(/\r?\n/)
+        .find((line) => line.trim()) ?? "")
+    : "";
+
+/** 説明の 1 行目から、地点ごとに変わるタイムスタンプと URL を除いたもの（配信の題名にあたる） */
+const getDescriptionSourceKey = (line: string) =>
+  line
+    .replace(urlPattern, "")
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * 一覧の行に出す説明（1 行目）。直前の行と同じ配信の説明なら出さない
+ * （同じ配信の地点はタイムスタンプ以外が同じで、毎行に出すと一覧が長くなるため）。
+ */
+const getRowDescription = (
+  item: Pick<LocationOption, "description">,
+  previous?: Pick<LocationOption, "description">,
+) => {
+  const line = getDescriptionFirstLine(item.description);
+  if (!line) return "";
+  const previousLine = getDescriptionFirstLine(previous?.description);
+  if (
+    previousLine &&
+    getDescriptionSourceKey(line) === getDescriptionSourceKey(previousLine)
+  )
+    return "";
+  return line;
+};
+
 const appendLinkedText = (container: HTMLElement, text: string) => {
   const lines = stripHtmlToLines(text).split(/\r?\n/);
 
@@ -4100,47 +4134,29 @@ export default function SeichiMapCompleteClient({
     );
   };
 
-  const quickRecordButton = (location: LocationOption) => (
-    <Tooltip label={t("popup.recordVisit")} withArrow>
-      <ActionIcon
-        component="span"
-        role="button"
-        tabIndex={0}
-        variant="subtle"
-        color="gray"
-        size="md"
-        aria-label={t("quickRecord.rowLabel", { name: location.name })}
-        onClick={(event: React.MouseEvent) => {
-          event.stopPropagation();
-          void quickRecordVisit(location);
-        }}
-        onKeyDown={(event: React.KeyboardEvent) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          event.preventDefault();
-          event.stopPropagation();
-          void quickRecordVisit(location);
-        }}
-      >
-        <FiCircle size={18} />
-      </ActionIcon>
-    </Tooltip>
-  );
-
-  // 一覧の右端のチェック。訪問済みは緑のチェック、未訪問は空の丸（押すと記録）。同じ大きさの枠に入れて右端をそろえる
-  const renderVisitMark = (location: LocationOption, visited: boolean) =>
-    visited ? (
+  // 一覧の右端の訪問状況。訪問済みは緑のチェック、未訪問は灰色の丸。押せる部品にはせず、表示だけにする
+  const renderVisitMark = (visited: boolean) =>
+    !canViewVisitedList ? null : visited ? (
       <ThemeIcon
         variant="transparent"
         color="green"
-        size="md"
+        size="lg"
         role="img"
         aria-label={t("list.visitedBadge")}
       >
-        <FiCheckCircle size={18} />
+        <FiCheckCircle size={20} />
       </ThemeIcon>
-    ) : canEditVisits ? (
-      quickRecordButton(location)
-    ) : null;
+    ) : (
+      <ThemeIcon
+        variant="transparent"
+        color="gray.4"
+        size="lg"
+        role="img"
+        aria-label={t("list.unvisitedBadge")}
+      >
+        <FiCircle size={20} />
+      </ThemeIcon>
+    );
 
   const visitFilterMenu = canViewVisitedList ? (
     <SeichiMapVisitFilterMenu
@@ -4814,12 +4830,13 @@ export default function SeichiMapCompleteClient({
                       </Text>
                     ) : (
                       renderedLocationGroups.map(({ folder, items }) => (
-                        <Stack key={folder} gap={2}>
+                        <Stack key={folder} gap={0}>
                           <Group
+                            className={classes.layerHeader}
                             justify="space-between"
                             gap="xs"
                             px="xs"
-                            pt="xs"
+                            py={6}
                             wrap="nowrap"
                           >
                             <Text size="xs" fw={700} c="pink.7" lineClamp={1}>
@@ -4837,9 +4854,13 @@ export default function SeichiMapCompleteClient({
                               })}
                             </Text>
                           </Group>
-                          <Stack gap={1}>
-                            {items.map((item) => {
+                          <Stack gap={0}>
+                            {items.map((item, index) => {
                               const visitedLocation = isLocationVisited(item);
+                              const description = getRowDescription(
+                                item,
+                                items[index - 1],
+                              );
                               return (
                                 <Box key={item.key}>
                                   <NavLink
@@ -4848,27 +4869,23 @@ export default function SeichiMapCompleteClient({
                                     color="pink"
                                     active={selectedLocationId === item.id}
                                     onClick={() => showLocationOnMap(item)}
-                                    label={item.name}
+                                    label={
+                                      <Text size="sm" lineClamp={2}>
+                                        {item.name}
+                                      </Text>
+                                    }
                                     description={
-                                      item.description ? (
+                                      description ? (
                                         <Text
                                           size="xs"
                                           c="dimmed"
                                           lineClamp={1}
                                         >
-                                          {stripHtmlToLines(item.description)}
+                                          {description}
                                         </Text>
                                       ) : undefined
                                     }
-                                    leftSection={
-                                      <FiMapPin
-                                        size={16}
-                                        color="var(--mantine-color-pink-6)"
-                                        aria-hidden="true"
-                                      />
-                                    }
                                     rightSection={renderVisitMark(
-                                      item,
                                       visitedLocation,
                                     )}
                                   />
@@ -4938,10 +4955,14 @@ export default function SeichiMapCompleteClient({
                     offsetScrollbars
                     scrollbarSize={6}
                   >
-                    <Stack gap={1}>
+                    <Stack gap={0}>
                       {nearbyLocations.map(
-                        ({ location: item, distanceMeters }) => {
+                        ({ location: item, distanceMeters }, index) => {
                           const visitedLocation = isLocationVisited(item);
+                          const description = getRowDescription(
+                            item,
+                            nearbyLocations[index - 1]?.location,
+                          );
                           return (
                             <Box key={item.key}>
                               <NavLink
@@ -4950,7 +4971,11 @@ export default function SeichiMapCompleteClient({
                                 color="pink"
                                 active={selectedLocationId === item.id}
                                 onClick={() => showLocationOnMap(item)}
-                                label={item.name}
+                                label={
+                                  <Text size="sm" lineClamp={2}>
+                                    {item.name}
+                                  </Text>
+                                }
                                 description={
                                   <Stack gap={0}>
                                     <Text size="xs" c="dimmed" lineClamp={1}>
@@ -4959,19 +4984,12 @@ export default function SeichiMapCompleteClient({
                                         uncategorizedLayerName,
                                       )}
                                     </Text>
-                                    {item.description ? (
+                                    {description ? (
                                       <Text size="xs" c="dimmed" lineClamp={1}>
-                                        {stripHtmlToLines(item.description)}
+                                        {description}
                                       </Text>
                                     ) : null}
                                   </Stack>
-                                }
-                                leftSection={
-                                  <FiMapPin
-                                    size={16}
-                                    color="var(--mantine-color-pink-6)"
-                                    aria-hidden="true"
-                                  />
                                 }
                                 rightSection={
                                   <Group gap={4} wrap="nowrap">
@@ -4980,7 +4998,7 @@ export default function SeichiMapCompleteClient({
                                         distanceMeters,
                                       )}
                                     </Badge>
-                                    {renderVisitMark(item, visitedLocation)}
+                                    {renderVisitMark(visitedLocation)}
                                   </Group>
                                 }
                               />

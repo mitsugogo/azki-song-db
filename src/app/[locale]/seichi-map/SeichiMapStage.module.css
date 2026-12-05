@@ -119,6 +119,23 @@
   }
 }
 
+/* 地点一覧の行。1 件を短くして多く見せ、行と行は細い線で分ける */
+.navLink {
+  min-height: 44px;
+  padding-block: 4px;
+  padding-inline-end: 4px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+/* レイヤーの見出し。スクロール中もいまどのレイヤーかが見えるよう上に残す */
+.layerHeader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--mantine-color-body);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
 /* 一覧で選択中の行。濃い塗りと色付き文字をやめ、うすい背景だけで示す */
 .navLink[data-active] {
   background: light-dark(
