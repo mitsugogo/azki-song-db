@@ -97,6 +97,36 @@ export const requestCurrentLocation = ({
   };
 };
 
+/** 近所の聖地の一覧を並べ直すまでに動く距離（m）。細かい揺れで一覧がちらつかないようにする */
+export const NEARBY_LOCATION_REFRESH_DISTANCE_METERS = 50;
+
+/**
+ * 現在地を追いかける。位置が変わるたびに onPosition を呼び、止める関数を返す。
+ * 一時的に取れないときは前の位置のままにする（エラーは無視する）。
+ */
+export const watchCurrentLocation = ({
+  geolocation,
+  onPosition,
+}: {
+  geolocation: Pick<Geolocation, "watchPosition" | "clearWatch">;
+  onPosition: (coords: GeolocationCoordinates) => void;
+}) => {
+  const watchId = geolocation.watchPosition(
+    ({ coords }) => onPosition(coords),
+    () => undefined,
+    { enableHighAccuracy: true, maximumAge: 5_000 },
+  );
+  return () => geolocation.clearWatch(watchId);
+};
+
+/** 近所の聖地の一覧を並べ直すか。前に並べたときの位置から一定距離動いたら並べ直す */
+export const shouldRefreshNearbyLocations = (
+  previous: Coordinates | null,
+  next: Coordinates,
+  thresholdMeters = NEARBY_LOCATION_REFRESH_DISTANCE_METERS,
+) =>
+  !previous || getStraightLineDistanceMeters(previous, next) >= thresholdMeters;
+
 export const getStraightLineDistanceMeters = (
   from: Coordinates,
   to: Coordinates,
@@ -121,6 +151,39 @@ export const getStraightLineDistanceMeters = (
   );
 };
 
+/** from から to を見た方角（度）。北が 0、東が 90 で、時計回りに 0〜360 未満 */
+export const getBearingDegrees = (from: Coordinates, to: Coordinates) => {
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const fromLatitude = toRadians(from.latitude);
+  const toLatitude = toRadians(to.latitude);
+  const longitudeDelta = toRadians(to.longitude - from.longitude);
+  const y = Math.sin(longitudeDelta) * Math.cos(toLatitude);
+  const x =
+    Math.cos(fromLatitude) * Math.sin(toLatitude) -
+    Math.sin(fromLatitude) * Math.cos(toLatitude) * Math.cos(longitudeDelta);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+};
+
+export const SEICHI_MAP_COMPASS_DIRECTIONS = [
+  "n",
+  "ne",
+  "e",
+  "se",
+  "s",
+  "sw",
+  "w",
+  "nw",
+] as const;
+
+export type SeichiMapCompassDirection =
+  (typeof SEICHI_MAP_COMPASS_DIRECTIONS)[number];
+
+/** 方角（度）を 8 方位にまとめる（読み上げ用） */
+export const getCompassDirection = (
+  bearingDegrees: number,
+): SeichiMapCompassDirection =>
+  SEICHI_MAP_COMPASS_DIRECTIONS[Math.round(bearingDegrees / 45) % 8];
+
 export const formatStraightLineDistance = (distanceMeters: number) => {
   if (distanceMeters < 1_000) {
     return `${Math.round(distanceMeters)}m`;
@@ -141,6 +204,7 @@ export const getNearbyLocations = <
     .map((location) => ({
       location,
       distanceMeters: getStraightLineDistanceMeters(currentPosition, location),
+      bearingDegrees: getBearingDegrees(currentPosition, location),
     }))
     .filter(({ distanceMeters }) => distanceMeters <= maxDistanceMeters)
     .sort((left, right) => left.distanceMeters - right.distanceMeters);

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../prisma", () => ({
   prisma: {
     $queryRaw: vi.fn(),
+    seichiMapProfile: { findMany: vi.fn() },
   },
 }));
 
@@ -10,6 +11,7 @@ import { prisma } from "../prisma";
 import {
   loadSeichiMapLocationVisitorRanking,
   loadSeichiMapLocationVisitorSummaries,
+  loadSeichiMapRankingNicknames,
   loadSeichiMapUserCount,
   loadSeichiMapVisitorRanking,
   SEICHI_MAP_RANKING_LIMIT,
@@ -124,5 +126,43 @@ describe("loadSeichiMapLocationVisitorSummaries", () => {
   it("現行KMLに地点がなければ開拓者ランキングを照会しない", async () => {
     await expect(loadSeichiMapVisitorRanking([])).resolves.toEqual([]);
     expect(queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadSeichiMapRankingNicknames", () => {
+  const findMany = prisma.seichiMapProfile.findMany as unknown as ReturnType<
+    typeof vi.fn
+  >;
+
+  beforeEach(() => {
+    findMany.mockReset();
+  });
+
+  it("ランキングへの公開を許可した人のニックネームだけを返す", async () => {
+    findMany.mockResolvedValue([
+      { userId: "user-1", nickname: "開拓者A" },
+      { userId: "user-2", nickname: "" },
+    ]);
+
+    const nicknames = await loadSeichiMapRankingNicknames([
+      "user-1",
+      "user-2",
+      "user-1",
+      "",
+    ]);
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        userId: { in: ["user-1", "user-2"] },
+        showNicknameInRanking: true,
+      },
+      select: { userId: true, nickname: true },
+    });
+    expect([...nicknames]).toEqual([["user-1", "開拓者A"]]);
+  });
+
+  it("対象がいなければ照会しない", async () => {
+    await expect(loadSeichiMapRankingNicknames([])).resolves.toEqual(new Map());
+    expect(findMany).not.toHaveBeenCalled();
   });
 });
