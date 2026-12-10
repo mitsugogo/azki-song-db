@@ -254,7 +254,6 @@ export default function useControlBar({
       interaction: SeekInteraction = "thumb",
     ) => {
       // debug
-      // eslint-disable-next-line no-console
       console.debug("seekToFromDisplayValue", { displayValue, force });
 
       if (!playerControls) return;
