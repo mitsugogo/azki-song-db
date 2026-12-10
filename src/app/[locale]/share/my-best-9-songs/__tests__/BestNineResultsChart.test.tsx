@@ -43,6 +43,9 @@ describe("集計グラフの実描画", () => {
       y: 0,
       toJSON: () => ({}),
     });
+    // recharts 3.11.3 以降の ResponsiveContainer は clientWidth/clientHeight で大きさを測る
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(600);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
   });
   afterEach(() => {
     cleanup();
