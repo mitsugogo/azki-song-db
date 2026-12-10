@@ -86,7 +86,6 @@
     "use-haptic": "^1.1.13"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.65.2",
     "@release-it/conventional-changelog": "^12.0.2",
     "@tailwindcss/postcss": "^4.3.5",
@@ -99,8 +98,6 @@
     "@types/youtube-player": "^5.5.11",
     "@vitest/coverage-v8": "^5.1.2",
     "dotenv": "^18.0.10",
-    "eslint": "^10.16.0",
-    "eslint-config-next": "16.5.0",
     "jsdom": "^31.0.1",
     "postcss": "8.5.34",
     "postcss-preset-mantine": "^1.18.0",

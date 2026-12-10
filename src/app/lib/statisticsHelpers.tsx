@@ -1,5 +1,3 @@
-/* eslint @typescript-eslint/no-explicit-any: off */
-/* eslint @typescript-eslint/no-non-null-asserted-optional-chain: off */
 import { Song } from "../types/song";
 import { StatisticsItem } from "../types/statisticsItem";
 

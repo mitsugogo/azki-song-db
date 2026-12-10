@@ -283,7 +283,6 @@ export default function SearchAndSongList({
     if (decodedPlaylist) {
       setCurrentPlaylist(decodedPlaylist);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // 初回マウント時のみ実行
 
   useEffect(() => {
