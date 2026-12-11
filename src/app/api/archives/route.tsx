@@ -1,5 +1,6 @@
 import { google } from "googleapis";
 import { NextResponse } from "next/server";
+import { jsonWithEtag } from "@/app/lib/server/jsonWithEtag";
 import { normalizeActivityImportance } from "@/app/lib/activityImportance";
 import { buildVercelCacheTagHeader, cacheTags } from "@/app/lib/cacheTags";
 import { ArchiveItem } from "@/app/types/archiveItem";
@@ -292,7 +293,7 @@ export async function GET(request?: Request) {
     });
 
     const now = new Date();
-    return NextResponse.json(items, {
+    return jsonWithEtag(items, {
       headers: {
         "Cache-Control":
           "public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=120",
