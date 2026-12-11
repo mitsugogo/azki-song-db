@@ -1,7 +1,7 @@
 "use client";
 
 import { Link, usePathname } from "@/i18n/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ActionIcon,
   Button,
@@ -19,6 +19,7 @@ import { FaGithub, FaXTwitter } from "react-icons/fa6";
 import { LiaExternalLinkAltSolid } from "react-icons/lia";
 import { LuSearch } from "react-icons/lu";
 import Acknowledgment from "./Acknowledgment";
+import { useBuildInfo } from "../hook/useBuildInfo";
 import usePWAInstall from "../hook/usePWAInstall";
 import useSongs from "../hook/useSongs";
 import { formatDate } from "../lib/formatDate";
@@ -29,11 +30,6 @@ type DrawerMenuProps = {
   opened: boolean;
   onClose: () => void;
   variant?: "drawer" | "sidebar";
-};
-
-type BuildInfo = {
-  buildDate?: string;
-  version?: string;
 };
 
 interface PageItem {
@@ -53,8 +49,7 @@ export default function DrawerMenu({
   variant = "drawer",
 }: DrawerMenuProps) {
   const pathname = usePathname();
-  const [buildDate, setBuildDate] = useState("N/A");
-  const [appVersion, setAppVersion] = useState("N/A");
+  const { buildDate, version: appVersion } = useBuildInfo();
   const [showAcknowledgment, setShowAcknowledgment] = useState(false);
   const { hovered: isSidebarHovered, ref: sidebarScrollAreaRef } =
     useHover<HTMLDivElement>();
@@ -112,33 +107,6 @@ export default function DrawerMenu({
     href === pathname || (href !== "/" && pathname?.startsWith(`${href}/`));
   const menuLinkClass = `${classes.linkTypography} ${variant === "sidebar" ? classes.link : ""}`;
   const menuSectionClass = `${classes.sectionTitleTypography} ${variant === "sidebar" ? classes.sectionTitle : ""}`;
-
-  useEffect(() => {
-    fetch("/build-info.json")
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Failed to fetch build info: ${res.status}`);
-        }
-        return res.text().then((text) => {
-          try {
-            return JSON.parse(text);
-          } catch {
-            return {};
-          }
-        });
-      })
-      .then((data: BuildInfo) => {
-        setBuildDate(data.buildDate ?? "N/A");
-        setAppVersion(data.version ?? "N/A");
-      })
-      .catch((error) => {
-        console.warn("Failed to fetch build info:", error);
-        if (process.env.NODE_ENV === "development") {
-          setBuildDate(new Date().toISOString());
-          setAppVersion("dev");
-        }
-      });
-  }, []);
 
   const menuLinks = (
     <>

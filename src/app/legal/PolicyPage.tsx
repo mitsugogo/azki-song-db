@@ -7,7 +7,7 @@ import type { PolicyDocument } from "./policyMetadata";
 
 // Update these dates when the published documents are revised.
 const policyPublishedDate = "2026-10-11";
-const policyUpdatedDate = "2026-10-11";
+const policyUpdatedDate = "2026-12-12";
 
 type PolicySection = { id: string; heading: string; paragraphs: string[] };
 
@@ -17,10 +17,6 @@ const servicePolicies = [
   {
     key: "analytics",
     href: "https://vercel.com/docs/analytics/privacy-policy",
-  },
-  {
-    key: "speedInsights",
-    href: "https://vercel.com/docs/speed-insights/privacy-policy",
   },
   { key: "osm", href: "https://osmfoundation.org/wiki/Privacy_Policy" },
   { key: "gsi", href: "https://www.gsi.go.jp/GSI/puraibasi-porisi.htm" },

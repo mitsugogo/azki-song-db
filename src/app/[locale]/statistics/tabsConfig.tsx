@@ -1,4 +1,3 @@
-/* eslint @typescript-eslint/no-explicit-any: off */
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@mantine/core";
 import { HiMusicNote, HiUserCircle, HiPlay, HiTag } from "react-icons/hi";

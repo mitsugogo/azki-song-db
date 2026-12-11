@@ -7,10 +7,9 @@
     "published": "制定日：",
     "updated": "最終更新日：",
     "services": {
-      "google": "Google プライバシーポリシー（Googleログイン・YouTube・Googleマップ）",
+      "google": "Google プライバシーポリシー（Googleログイン・YouTube・Googleマップ・Google Fonts）",
       "youtubeTerms": "YouTube 利用規約",
       "analytics": "Vercel Web Analytics のプライバシーに関する説明",
-      "speedInsights": "Vercel Speed Insights のプライバシーに関する説明",
       "osm": "OpenStreetMap Foundation プライバシーポリシー",
       "gsi": "国土地理院 プライバシーポリシー"
     }
@@ -141,9 +140,9 @@
       },
       {
         "id": "analytics",
-        "heading": "アクセス解析・表示速度の計測",
+        "heading": "アクセス解析",
         "paragraphs": [
-          "本サイトは、利用状況の把握と表示速度の改善のため、Vercel Web AnalyticsとVercel Speed Insightsを使用します。閲覧ページ、参照元、ブラウザ・端末の種類、国・地域、表示速度などの情報がVercelへ送信され、集計や計測に使用されます。",
+          "本サイトは、利用状況の把握のため、Vercel Web Analyticsを使用します。閲覧ページ、参照元、ブラウザ・端末の種類、国・地域などの情報がVercelへ送信され、集計に使用されます。",
           "Vercel Web Analyticsはアクセス解析のための第三者Cookieを使用せず、Vercelの説明によれば集計中心の仕組みです。これは、本サイトのログイン用Cookieや、Google・YouTube・地図サービスによる情報の取扱いとは別のものです。詳細は下記のVercelの説明をご確認ください。"
         ]
       },
@@ -151,7 +150,7 @@
         "id": "externalServices",
         "heading": "外部サービス・情報の提供",
         "paragraphs": [
-          "本サイトではGoogleログイン、YouTubeの動画埋め込み、Googleマップ・OpenStreetMap・地理院タイルなどを利用します。これらを表示・利用すると、IPアドレス、ブラウザ情報、閲覧に関する情報などが各サービス側で処理される場合があります。リンク先のサイトを利用する際も、各サイトのポリシーが適用されます。",
+          "本サイトではGoogleログイン、YouTubeの動画埋め込み、Googleマップ・OpenStreetMap・地理院タイル、文字表示用のGoogle Fontsなどを利用します。これらを表示・利用すると、IPアドレス、ブラウザ情報、閲覧に関する情報などが各サービス側で処理される場合があります。リンク先のサイトを利用する際も、各サイトのポリシーが適用されます。",
           "本サイトの提供に必要な範囲で、認証、ホスティング、データ保存、解析などの外部サービスを利用します。利用者が選択した公開・共有、サービス提供に必要な処理、法令に基づく場合などを除き、運営者が利用者の保存情報を第三者へ提供することはありません。"
         ]
       },
