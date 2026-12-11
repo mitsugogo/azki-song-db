@@ -7,7 +7,7 @@
     "published": "Published:",
     "updated": "Last updated:",
     "services": {
-      "google": "Google Privacy Policy (Google sign-in, YouTube and Google Maps)",
+      "google": "Google Privacy Policy (Google sign-in, YouTube, Google Maps and Google Fonts)",
       "youtubeTerms": "YouTube Terms of Service",
       "analytics": "Vercel Web Analytics privacy information",
       "osm": "OpenStreetMap Foundation Privacy Policy",
@@ -150,7 +150,7 @@
         "id": "externalServices",
         "heading": "External services and disclosure",
         "paragraphs": [
-          "The Site uses Google sign-in, embedded YouTube videos, Google Maps, OpenStreetMap, GSI map tiles and other services. When you display or use them, information such as your IP address, browser information and viewing activity may be processed by those services. Linked websites are also subject to their respective policies.",
+          "The Site uses Google sign-in, embedded YouTube videos, Google Maps, OpenStreetMap, GSI map tiles, Google Fonts for displaying text and other services. When you display or use them, information such as your IP address, browser information and viewing activity may be processed by those services. Linked websites are also subject to their respective policies.",
           "External services are used as needed for authentication, hosting, data storage and analytics. The operator does not disclose your saved information to third parties except for publishing or sharing you choose, processing needed to provide the service, legal requirements and similar circumstances."
         ]
       },

@@ -95,6 +95,10 @@ body {
   font-family: var(--font-sans) !important;
 }
 
+.font-zen-maru-gothic {
+  font-family: "Zen Maru Gothic", var(--font-sans);
+}
+
 /* 通常のテーブルと仮想化テーブルで共通のヘッダー。 */
 table > thead,
 table > thead > tr,
