@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.55.1](https://github.com/mitsugogo/azki-song-db/compare/v2.55.0...v2.55.1) (2026-12-11)
+
+### Bug Fixes
+
+* Search Console の確認用ファイルを旧ドメインで返す ([2aaeed1](https://github.com/mitsugogo/azki-song-db/commit/2aaeed1c4c9fdaee9e8f14d6b7ca4cdb1c690ea7))
+
 ## [2.55.0](https://github.com/mitsugogo/azki-song-db/compare/v2.54.0...v2.55.0) (2026-12-11)
 
 ### Features
