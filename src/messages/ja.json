@@ -10,7 +10,6 @@
       "google": "Google プライバシーポリシー（Googleログイン・YouTube・Googleマップ）",
       "youtubeTerms": "YouTube 利用規約",
       "analytics": "Vercel Web Analytics のプライバシーに関する説明",
-      "speedInsights": "Vercel Speed Insights のプライバシーに関する説明",
       "osm": "OpenStreetMap Foundation プライバシーポリシー",
       "gsi": "国土地理院 プライバシーポリシー"
     }
@@ -141,9 +140,9 @@
       },
       {
         "id": "analytics",
-        "heading": "アクセス解析・表示速度の計測",
+        "heading": "アクセス解析",
         "paragraphs": [
-          "本サイトは、利用状況の把握と表示速度の改善のため、Vercel Web AnalyticsとVercel Speed Insightsを使用します。閲覧ページ、参照元、ブラウザ・端末の種類、国・地域、表示速度などの情報がVercelへ送信され、集計や計測に使用されます。",
+          "本サイトは、利用状況の把握のため、Vercel Web Analyticsを使用します。閲覧ページ、参照元、ブラウザ・端末の種類、国・地域などの情報がVercelへ送信され、集計に使用されます。",
           "Vercel Web Analyticsはアクセス解析のための第三者Cookieを使用せず、Vercelの説明によれば集計中心の仕組みです。これは、本サイトのログイン用Cookieや、Google・YouTube・地図サービスによる情報の取扱いとは別のものです。詳細は下記のVercelの説明をご確認ください。"
         ]
       },

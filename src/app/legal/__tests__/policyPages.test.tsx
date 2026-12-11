@@ -87,9 +87,14 @@ describe.each(["ja", "en"] as const)("legal pages (%s)", (locale) => {
         for (const paragraph of section.paragraphs)
           expect(within(region).getByText(paragraph)).toBeInTheDocument();
       }
-      expect(screen.getAllByText("2026-10-11")).toHaveLength(2);
-      for (const date of screen.getAllByText("2026-10-11"))
-        expect(date).toHaveAttribute("datetime", "2026-10-11");
+      expect(screen.getByText("2026-10-11")).toHaveAttribute(
+        "datetime",
+        "2026-10-11",
+      );
+      expect(screen.getByText("2026-12-12")).toHaveAttribute(
+        "datetime",
+        "2026-12-12",
+      );
       expect(
         screen.getByRole("link", { name: "X: @mitsugogo" }),
       ).toHaveAttribute("href", "https://x.com/mitsugogo");
