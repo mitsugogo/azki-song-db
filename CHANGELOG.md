@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.55.0](https://github.com/mitsugogo/azki-song-db/compare/v2.54.0...v2.55.0) (2026-12-11)
+
+### Features
+
+* robots.txt を追加して GPTBot の巡回を断る ([729c235](https://github.com/mitsugogo/azki-song-db/commit/729c2359f2fb69c69d977700e5f04bc2a66739ee))
+
+### Bug Fixes
+
+* effect と minimatch の脆弱性を override で解消する ([11e7352](https://github.com/mitsugogo/azki-song-db/commit/11e7352536a8662073a0c6feb590a65644a80793))
+
+### Performance Improvements
+
+* /watch と OG 画像の曲情報を lookup API を経由せずに引く ([e1df133](https://github.com/mitsugogo/azki-song-db/commit/e1df133e98994a8891c4f1c3e63fd9989e47fdfe))
+* public ファイルと build-info.json の取り直しを減らす ([2342220](https://github.com/mitsugogo/azki-song-db/commit/2342220962593c392af2d40d9ec1108975cec9b7))
+* Speed Insights の送信とセッションの取り直しを減らす ([1de0e50](https://github.com/mitsugogo/azki-song-db/commit/1de0e502d5f61d25fd0f0f2825253df2c6b7c9c1))
+* TOP のタイムラインは最新のアーカイブだけを近づいてから読む ([49103cc](https://github.com/mitsugogo/azki-song-db/commit/49103ccbdf2f3d5242e1712cc8e0b9954efe950e))
+* フォントを Google Fonts から直接読む ([6c1b3d7](https://github.com/mitsugogo/azki-song-db/commit/6c1b3d786e2f9ea889ca6c3938cb374f19ffa690))
+* 一覧系の API に本文から計算した ETag を付ける ([8367f0b](https://github.com/mitsugogo/azki-song-db/commit/8367f0b20d9b2427320e59c7cd7d8907891bc6d9))
+* 聖地マップはアーカイブの動画情報だけを読む ([f56ff19](https://github.com/mitsugogo/azki-song-db/commit/f56ff195300ee1cf4f58947b9257c3f598f20214))
+
 ## [2.54.0](https://github.com/mitsugogo/azki-song-db/compare/v2.53.1...v2.54.0) (2026-12-03)
 
 ### Features
