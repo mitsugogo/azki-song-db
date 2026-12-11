@@ -62,6 +62,37 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Public files default to `max-age=0`, so browsers revalidate them on
+      // every page load. Files whose name does not change get a day; files
+      // with a date in the name are replaced by new names and can stay longer.
+      {
+        source:
+          "/:file(favicon\\.ico|icon512_rounded\\.png|icon512_maskable\\.png|azki-header-chibi\\.webp|azki-header-chibi\\.svg|manifest\\.webmanifest)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/:file(azki-header-chibi-\\d{8}-\\d+\\.(?:webp|svg))",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=2592000",
+          },
+        ],
+      },
+      {
+        source: "/build-info.json",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=300",
+          },
+        ],
+      },
     ];
   },
 };
