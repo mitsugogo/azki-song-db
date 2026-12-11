@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useLocale } from "next-intl";
 import { AnalyticsWrapper } from "../components/AnalyticsWrapper";
 import Footer from "../components/Footer";
@@ -16,16 +16,12 @@ import { RecentUpdatesSection } from "../home/RecentUpdatesSection";
 import { HomeTimelineSection } from "../home/HomeTimelineSection";
 import { HomeViewMilestonesSection } from "../home/HomeViewMilestonesSection";
 import useAnniversaries from "../hook/useAnniversaries";
+import { useBuildInfo } from "../hook/useBuildInfo";
 import useChannels from "../hook/useChannels";
 import useEvents from "../hook/useEvents";
 import useMilestones from "../hook/useMilestones";
 import useSongs from "../hook/useSongs";
 import { formatDate } from "../lib/formatDate";
-
-type BuildInfo = {
-  buildDate?: string;
-  version?: string;
-};
 
 export default function ClientTop() {
   const locale = useLocale();
@@ -36,35 +32,7 @@ export default function ClientTop() {
   const { items: eventItems, isLoading: isEventsLoading } = useEvents();
   const { items: externalMilestones, isLoading: isMilestonesLoading } =
     useMilestones();
-  const [buildDate, setBuildDate] = useState("N/A");
-  const [appVersion, setAppVersion] = useState("N/A");
-
-  useEffect(() => {
-    fetch("/build-info.json")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Failed to fetch build info: ${response.status}`);
-        }
-        return response.text().then((text) => {
-          try {
-            return JSON.parse(text);
-          } catch {
-            return {};
-          }
-        });
-      })
-      .then((data: BuildInfo) => {
-        setBuildDate(data.buildDate ?? "N/A");
-        setAppVersion(data.version ?? "N/A");
-      })
-      .catch((error) => {
-        console.warn("Failed to fetch build info:", error);
-        if (process.env.NODE_ENV === "development") {
-          setBuildDate(new Date().toISOString());
-          setAppVersion("dev");
-        }
-      });
-  }, []);
+  const { buildDate, version: appVersion } = useBuildInfo();
 
   const songsUpdatedLabel = useMemo(() => {
     if (!songsFetchedAt) {

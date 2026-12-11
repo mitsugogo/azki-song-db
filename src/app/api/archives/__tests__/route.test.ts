@@ -207,4 +207,80 @@ describe("archives route", () => {
       }),
     );
   });
+
+  describe("limit and summary view", () => {
+    const sheetValues = [
+      ["配信タイトル", "動画ID", "配信開始日時", "公開日時", "タイムスタンプ"],
+      ["古い配信", "old", "2026-08-01T10:00:00.000Z", "", "00:01 歌"],
+      ["日付なし", "nodate", "", "", ""],
+      ["新しい配信", "new", "2026-08-03T10:00:00.000Z", "", "00:02 #shorts"],
+      ["公開日だけ", "published", "", "2026-08-02T10:00:00.000Z", "00:03"],
+    ];
+
+    beforeEach(() => {
+      sheetsGetMock.mockResolvedValue({ data: { values: sheetValues } });
+    });
+
+    it("limit で日付の新しい順に件数を絞り、日付のない行を外す", async () => {
+      const response = await GET(
+        new Request("http://localhost/api/archives?limit=2"),
+      );
+      const data = await response.json();
+
+      expect(data.map((item: { video_id: string }) => item.video_id)).toEqual([
+        "new",
+        "published",
+      ]);
+      expect(data[0].timestamp_comment).toBe("00:02 #shorts");
+      expect(data[0]).not.toHaveProperty("is_shorts");
+    });
+
+    it("fields=summary ではタイムスタンプコメントを省き、ショート判定を返す", async () => {
+      const response = await GET(
+        new Request("http://localhost/api/archives?limit=3&fields=summary"),
+      );
+      const data = await response.json();
+
+      expect(
+        data.map(
+          (item: {
+            video_id: string;
+            timestamp_comment: string;
+            is_shorts: boolean;
+          }) => [item.video_id, item.timestamp_comment, item.is_shorts],
+        ),
+      ).toEqual([
+        ["new", "", true],
+        ["published", "", false],
+        ["old", "", false],
+      ]);
+    });
+
+    it("fields=video では動画のラベルに要る項目だけを返す", async () => {
+      const response = await GET(
+        new Request("http://localhost/api/archives?fields=video"),
+      );
+      const data = await response.json();
+
+      expect(data).toHaveLength(4);
+      expect(
+        data.find((item: { video_id: string }) => item.video_id === "new"),
+      ).toEqual({
+        video_id: "new",
+        title: "新しい配信",
+        stream_started_at: "2026-08-03T10:00:00.000Z",
+        published_at: "",
+      });
+    });
+
+    it.each(["0", "-1", "abc", "501", "1.5"])(
+      "不正な limit=%s は無視して全件を返す",
+      async (limit) => {
+        const response = await GET(
+          new Request(`http://localhost/api/archives?limit=${limit}`),
+        );
+        expect(await response.json()).toHaveLength(4);
+      },
+    );
+  });
 });

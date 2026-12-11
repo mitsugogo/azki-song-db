@@ -23,8 +23,10 @@ vi.mock("next-intl/server", () => ({
     Promise.resolve((key: string) => (key === "keywords" ? "AZKi,Song" : key)),
 }));
 vi.mock("@/app/lib/server/fetchSongs", () => ({
-  fetchSongMetadataLookup: fetchLookupMock,
   fetchSongsFromApiCached: fetchSongsMock,
+}));
+vi.mock("@/app/lib/server/songMetadataLookup", () => ({
+  fetchSongMetadataLookup: fetchLookupMock,
 }));
 vi.mock("../client", () => ({ default: () => React.createElement("div") }));
 vi.mock("../../layout", () => ({

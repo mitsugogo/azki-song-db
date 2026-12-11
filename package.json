@@ -60,7 +60,6 @@
     "@tiptap/starter-kit": "^3.35.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/og": "^1.0.3",
-    "@vercel/speed-insights": "^2.1.1",
     "@vercel/toolbar": "0.2.8",
     "autoprefixer": "^10.7.1",
     "dayjs": "^1.11.23",

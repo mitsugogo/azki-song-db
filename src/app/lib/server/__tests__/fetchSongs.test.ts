@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Song } from "@/app/types/song";
 import {
-  fetchSongMetadataLookup,
   fetchSongsFromApiCached,
   fetchSongsFromApiWithRecentFallback,
   fetchSongsVersionFromApi,
@@ -133,37 +132,6 @@ describe("fetchSongs server helpers", () => {
     expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("cache");
     const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
     expect(headers.get("x-azki-internal-token")).toBe("test-token");
-  });
-
-  it("公開lookupへvideoIdとstartだけを渡す", async () => {
-    const entry = {
-      video_id: "video-id",
-      start: 10,
-      title: "Song",
-      artist: "AZKi",
-      video_title: "Video",
-      broadcast_at: "2026-01-01T00:00:00.000Z",
-      tags: [],
-    };
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(jsonResponse([entry]));
-
-    await expect(
-      fetchSongMetadataLookup({
-        locale: "en",
-        videoId: "video-id",
-        start: 10,
-        baseUrlOverride,
-      }),
-    ).resolves.toEqual([entry]);
-
-    const lookupUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
-    expect(lookupUrl.pathname).toBe("/api/songs/lookup");
-    expect(lookupUrl.searchParams.get("hl")).toBe("en");
-    expect(lookupUrl.searchParams.get("v")).toBe("video-id");
-    expect(lookupUrl.searchParams.get("t")).toBe("10");
-    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("cache");
   });
 
   it("許可外のURL候補をスキップし、本番URLの候補で取得する", async () => {

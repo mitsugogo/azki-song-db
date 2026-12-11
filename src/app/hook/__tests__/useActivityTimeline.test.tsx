@@ -501,3 +501,43 @@ describe("useActivityTimeline scheduled items", () => {
     }
   });
 });
+
+describe("useActivityTimeline recent archives", () => {
+  it("recentArchivesOnly では表示に要る件数だけを取りに行く", () => {
+    renderHook(() =>
+      useActivityTimeline({
+        songs: [],
+        songUpdateLimit: 80,
+        archiveLimit: 80,
+        preferSongUpdates: true,
+        recentArchivesOnly: true,
+        archivesEnabled: false,
+        enabled: false,
+      }),
+    );
+
+    expect(useArchives).toHaveBeenLastCalledWith({
+      recentLimit: 200,
+      enabled: false,
+    });
+  });
+
+  it("dateRange があるときは全件を取りに行く", () => {
+    renderHook(() =>
+      useActivityTimeline({
+        songs: [],
+        recentArchivesOnly: true,
+        enabled: false,
+        dateRange: {
+          start: new Date("2026-01-01T00:00:00.000Z"),
+          endExclusive: new Date("2026-02-01T00:00:00.000Z"),
+        },
+      }),
+    );
+
+    expect(useArchives).toHaveBeenLastCalledWith({
+      recentLimit: undefined,
+      enabled: true,
+    });
+  });
+});
