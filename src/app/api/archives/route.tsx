@@ -5,6 +5,7 @@ import { normalizeActivityImportance } from "@/app/lib/activityImportance";
 import { buildVercelCacheTagHeader, cacheTags } from "@/app/lib/cacheTags";
 import { ArchiveItem } from "@/app/types/archiveItem";
 import { parseArchiveParticipants } from "@/app/lib/archiveParticipants";
+import { isShortsArchive } from "@/app/lib/archiveShorts";
 
 type HeaderKey =
   | "importance"
@@ -163,6 +164,40 @@ const getSheetsClient = () => {
   };
 };
 
+const MAX_LIMIT = 500;
+
+const parseLimit = (value: string | null) => {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const limit = Number(value);
+  return limit >= 1 && limit <= MAX_LIMIT ? limit : null;
+};
+
+const getOccurredAt = (item: ArchiveItem) =>
+  new Date(item.stream_started_at || item.published_at).getTime();
+
+/**
+ * Keeps the newest `limit` archives by the date the activity timeline sorts on
+ * (stream start, else publish date). The sort is stable, so ties keep the
+ * order of the full list and the timeline picks the same items from either.
+ */
+const selectLatestArchives = (items: ArchiveItem[], limit: number | null) => {
+  if (limit === null) return items;
+  return items
+    .filter((item) => Number.isFinite(getOccurredAt(item)))
+    .sort((a, b) => getOccurredAt(b) - getOccurredAt(a))
+    .slice(0, limit);
+};
+
+/**
+ * The summary view drops `timestamp_comment`, most of the payload, and sends
+ * the shorts judgement it was needed for.
+ */
+const toSummaryArchiveItem = (item: ArchiveItem): ArchiveItem => ({
+  ...item,
+  timestamp_comment: "",
+  is_shorts: isShortsArchive(item),
+});
+
 export async function GET(request?: Request) {
   try {
     const { sheets, spreadsheetId } = getSheetsClient();
@@ -251,12 +286,13 @@ export async function GET(request?: Request) {
       })
       .filter((item) => item.title && item.video_id);
 
-    const participants = request
+    const searchParams = request
       ? new URL(request.url).searchParams
-          .getAll("participant")
-          .map((participant) => participant.trim())
-          .filter(Boolean)
-      : [];
+      : new URLSearchParams();
+    const participants = searchParams
+      .getAll("participant")
+      .map((participant) => participant.trim())
+      .filter(Boolean);
     if (participants.length > 0) {
       const normalizedParticipants = participants.map((participant) =>
         participant.normalize("NFKC").toLocaleLowerCase("ja"),
@@ -292,8 +328,15 @@ export async function GET(request?: Request) {
       return a.sequence - b.sequence;
     });
 
+    const limit = parseLimit(searchParams.get("limit"));
+    const responseItems = selectLatestArchives(items, limit);
+    const responseBody =
+      searchParams.get("fields") === "summary"
+        ? responseItems.map(toSummaryArchiveItem)
+        : responseItems;
+
     const now = new Date();
-    return jsonWithEtag(items, {
+    return jsonWithEtag(responseBody, {
       headers: {
         "Cache-Control":
           "public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=120",
