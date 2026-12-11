@@ -47,7 +47,7 @@ describe("SeichiMapIdentityAdmin", () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    useAdminMode.mockReturnValue({ enabled: true });
+    useAdminMode.mockReturnValue({ seichiMapEnabled: true });
     vi.stubGlobal("fetch", fetchMock);
     onReload.mockResolvedValue(true);
     Object.defineProperty(window, "matchMedia", {
@@ -67,7 +67,7 @@ describe("SeichiMapIdentityAdmin", () => {
   });
 
   it("管理用UIがOFFの場合は表示も通信もしない", () => {
-    useAdminMode.mockReturnValue({ enabled: false });
+    useAdminMode.mockReturnValue({ seichiMapEnabled: false });
     mount();
     expect(screen.queryByText("title")).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();

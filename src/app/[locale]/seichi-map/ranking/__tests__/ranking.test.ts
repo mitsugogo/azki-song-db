@@ -19,4 +19,14 @@ describe("addCompetitionRanks", () => {
       { name: "地点E", count: 4, rank: 4 },
     ]);
   });
+
+  it("少ない順の並びでも、同数を同順位にする", () => {
+    expect(
+      addCompetitionRanks([
+        { name: "UR", count: 1 },
+        { name: "SSR", count: 1 },
+        { name: "SR", count: 3 },
+      ]).map(({ rank }) => rank),
+    ).toEqual([1, 1, 3]);
+  });
 });

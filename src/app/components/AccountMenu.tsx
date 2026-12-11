@@ -15,7 +15,7 @@ import { useAdminMode } from "../context/AdminModeContext";
 export default function AccountMenu() {
   const { data: session, status } = useSession();
   const t = useTranslations("Account");
-  const { isAdmin, enabled, setEnabled } = useAdminMode();
+  const { canUseAdminMode, modeEnabled, setEnabled } = useAdminMode();
 
   return (
     <Menu position="bottom-end" width={240} shadow="md" withinPortal={true}>
@@ -42,14 +42,16 @@ export default function AccountMenu() {
         )}
         {status === "authenticated" ? (
           <>
-            {isAdmin && (
+            {canUseAdminMode && (
               <>
                 <Menu.Item
                   leftSection={<FaWrench />}
-                  rightSection={enabled ? <FaCheck aria-hidden /> : undefined}
-                  onClick={() => setEnabled(!enabled)}
+                  rightSection={
+                    modeEnabled ? <FaCheck aria-hidden /> : undefined
+                  }
+                  onClick={() => setEnabled(!modeEnabled)}
                 >
-                  {enabled ? t("adminDisable") : t("adminEnable")}
+                  {modeEnabled ? t("adminDisable") : t("adminEnable")}
                 </Menu.Item>
                 <Menu.Divider />
               </>
