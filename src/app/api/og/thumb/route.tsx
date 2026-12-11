@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { ImageResponse } from "next/og";
 import { isArtTrack } from "@/app/[locale]/discography/utils/releaseVariants";
-import { fetchSongMetadataLookup } from "@/app/lib/server/fetchSongs";
+import { fetchSongMetadataLookup } from "@/app/lib/server/songMetadataLookup";
 import {
   fetchOgFonts,
   loadOgBackgroundImage,

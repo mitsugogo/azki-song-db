@@ -13,10 +13,8 @@ import {
   hasMembersOnlyAccess,
   membersOnlyAccessCookieName,
 } from "@/app/lib/membersOnlyAccess";
-import {
-  fetchSongMetadataLookup,
-  fetchSongsFromApiCached,
-} from "@/app/lib/server/fetchSongs";
+import { fetchSongsFromApiCached } from "@/app/lib/server/fetchSongs";
+import { fetchSongMetadataLookup } from "@/app/lib/server/songMetadataLookup";
 import { hasMembersOnlyAccessFromCookies } from "@/app/lib/server/membersOnlyAccessCookie";
 import {
   encodePlaylistOgPayload,

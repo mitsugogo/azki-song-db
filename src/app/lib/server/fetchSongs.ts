@@ -1,6 +1,5 @@
 import type { Song } from "@/app/types/song";
 import { baseUrl, siteConfig } from "@/app/config/siteConfig";
-import type { SongMetadataLookupEntry } from "@/app/lib/songMetadataLookup";
 import { internalApiFetch } from "./internalApiFetch";
 import {
   getRecentSongsBucket,
@@ -17,13 +16,6 @@ type FetchSongsOptions = {
   baseUrlOverride?: string;
   freshness?: "default" | "recent";
   version?: string;
-};
-
-type FetchSongLookupOptions = {
-  locale?: string;
-  videoId: string;
-  start?: string | number | null;
-  baseUrlOverride?: string;
 };
 
 const getBaseCandidates = (baseUrlOverride?: string) => {
@@ -133,33 +125,4 @@ export async function fetchSongsVersionFromApi({
   }
 
   throw new Error("Failed to fetch the songs version");
-}
-
-export async function fetchSongMetadataLookup({
-  locale = "ja",
-  videoId,
-  start,
-  baseUrlOverride,
-}: FetchSongLookupOptions): Promise<SongMetadataLookupEntry[]> {
-  for (const base of getBaseCandidates(baseUrlOverride)) {
-    try {
-      const lookupUrl = new URL("/api/songs/lookup", base);
-      lookupUrl.searchParams.set("hl", locale);
-      lookupUrl.searchParams.set("v", videoId);
-      if (start !== undefined && start !== null) {
-        lookupUrl.searchParams.set("t", String(start));
-      }
-
-      const response = await internalApiFetch(lookupUrl);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch song lookup: ${response.status}`);
-      }
-
-      return (await response.json()) as SongMetadataLookupEntry[];
-    } catch {
-      // Try the next base URL.
-    }
-  }
-
-  throw new Error("Failed to fetch song metadata lookup");
 }
