@@ -35,10 +35,12 @@ const nextConfig: NextConfig = {
   },
   redirects() {
     return [
+      // Search Console verifies ownership of the old host by fetching
+      // public/google*.html there, so those files are served without redirect.
       {
-        source: "/:path*",
+        source: "/:path((?!google[0-9a-f]+\\.html$).*)",
         has: [{ type: "host", value: "azki-song-db\\.vercel\\.app" }],
-        destination: "https://azki-song-db.mitsugogo.tech/:path*",
+        destination: "https://azki-song-db.mitsugogo.tech/:path",
         permanent: true,
       },
       {
