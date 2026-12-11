@@ -256,6 +256,23 @@ describe("archives route", () => {
       ]);
     });
 
+    it("fields=video では動画のラベルに要る項目だけを返す", async () => {
+      const response = await GET(
+        new Request("http://localhost/api/archives?fields=video"),
+      );
+      const data = await response.json();
+
+      expect(data).toHaveLength(4);
+      expect(
+        data.find((item: { video_id: string }) => item.video_id === "new"),
+      ).toEqual({
+        video_id: "new",
+        title: "新しい配信",
+        stream_started_at: "2026-08-03T10:00:00.000Z",
+        published_at: "",
+      });
+    });
+
     it.each(["0", "-1", "abc", "501", "1.5"])(
       "不正な limit=%s は無視して全件を返す",
       async (limit) => {

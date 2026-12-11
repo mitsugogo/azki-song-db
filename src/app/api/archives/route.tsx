@@ -198,6 +198,20 @@ const toSummaryArchiveItem = (item: ArchiveItem): ArchiveItem => ({
   is_shorts: isShortsArchive(item),
 });
 
+/** The video view is for pages that only label videos, such as the seichi map. */
+const toVideoArchiveItem = ({
+  video_id,
+  title,
+  stream_started_at,
+  published_at,
+}: ArchiveItem) => ({ video_id, title, stream_started_at, published_at });
+
+const formatArchiveItems = (items: ArchiveItem[], fields: string | null) => {
+  if (fields === "summary") return items.map(toSummaryArchiveItem);
+  if (fields === "video") return items.map(toVideoArchiveItem);
+  return items;
+};
+
 export async function GET(request?: Request) {
   try {
     const { sheets, spreadsheetId } = getSheetsClient();
@@ -330,10 +344,10 @@ export async function GET(request?: Request) {
 
     const limit = parseLimit(searchParams.get("limit"));
     const responseItems = selectLatestArchives(items, limit);
-    const responseBody =
-      searchParams.get("fields") === "summary"
-        ? responseItems.map(toSummaryArchiveItem)
-        : responseItems;
+    const responseBody = formatArchiveItems(
+      responseItems,
+      searchParams.get("fields"),
+    );
 
     const now = new Date();
     return jsonWithEtag(responseBody, {
