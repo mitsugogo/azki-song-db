@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.55.2](https://github.com/mitsugogo/azki-song-db/compare/v2.55.1...v2.55.2) (2026-12-13)
+
+### Bug Fixes
+
+* スマホで Surprise me が動画の先頭から再生される問題を直す ([58cb32b](https://github.com/mitsugogo/azki-song-db/commit/58cb32b5ea7ab8c916ee431c9b94fff19008fae6))
+
 ## [2.55.1](https://github.com/mitsugogo/azki-song-db/compare/v2.55.0...v2.55.1) (2026-12-11)
 
 ### Bug Fixes
