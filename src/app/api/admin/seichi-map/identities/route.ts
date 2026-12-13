@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminSession } from "@/app/lib/admin";
+import { getSeichiMapAdminSession } from "@/app/lib/admin";
 import {
   applySeichiMapIdentityRegistry,
   previewSeichiMapIdentityRegistry,
@@ -19,7 +19,7 @@ const failure = (code: SeichiMapIdentityErrorCode, status: number) =>
   );
 
 export async function POST(request: Request) {
-  const session = await getAdminSession();
+  const session = await getSeichiMapAdminSession();
   if (!session?.user?.id) return failure("forbidden", 403);
   if (request.headers.get("origin") !== new URL(request.url).origin) {
     return failure("forbidden", 403);

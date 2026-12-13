@@ -9,6 +9,8 @@ declare module "next-auth" {
       email?: string | null;
       image?: string | null;
       isAdmin?: boolean;
+      /** 聖地マップの管理機能を使えるか。サイト全体の管理者も true になる。 */
+      isSeichiMapAdmin?: boolean;
     };
   }
 }

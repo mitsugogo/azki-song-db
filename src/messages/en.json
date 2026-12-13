@@ -653,7 +653,7 @@
       "description": "Record your visits and completion rate of the AZKi Seichi Map."
     },
     "seichiMapRanking": {
-      "description": "Rankings of the most-visited locations and explorers with the most visits"
+      "description": "Rankings of pioneers by visits, badge level, and prefectures, plus the most visited locations and the rarest badges"
     },
     "seichiMapCompleteShared": {
       "title": "Seichi Map",
@@ -1596,6 +1596,35 @@
     "ranking": {
       "open": "Rankings"
     },
+    "filter": {
+      "label": "Locations to show",
+      "all": "All",
+      "unvisited": "Not visited {count}",
+      "visited": "Visited {count}"
+    },
+    "quickRecord": {
+      "saved": "Visit recorded",
+      "undo": "Undo",
+      "addNote": "Add a note"
+    },
+    "badgeFilter": {
+      "pick": "Filter by achievement",
+      "pickerTitle": "Filter by achievement",
+      "clear": "Clear achievement filter",
+      "unvisitedOnly": "Unvisited",
+      "loadFailed": "Could not load the target locations."
+    },
+    "sheet": {
+      "toggle": "Toggle panel"
+    },
+    "admin": {
+      "toggle": "Admin tools"
+    },
+    "view": {
+      "map": "Map",
+      "list": "List",
+      "backToMap": "Back to map"
+    },
     "usage": {
       "userCount": "{count} people using the map"
     },
@@ -1620,7 +1649,7 @@
       "description": "Set the nickname used for rankings and sharing. Your Google account ID is not exposed.",
       "nicknameLabel": "Nickname",
       "rankingVisibilityLabel": "Show my nickname in rankings",
-      "rankingVisibilityDescription": "When enabled, your nickname is public in the pioneers with most visits ranking.",
+      "rankingVisibilityDescription": "When enabled, your nickname is public in the pioneers with most visits ranking. If you have a share link, others can also open your shared map from the ranking.",
       "shareVisibilityNotice": "Your nickname is still shown on your shared URL when this setting is disabled.",
       "cancel": "Cancel",
       "save": "Save"
@@ -1678,16 +1707,24 @@
       "count": "{count} items",
       "layerProgress": "{done} / {total} ({percent}%)",
       "visitedBadge": "Visited",
-      "recordedTitle": "Recorded",
-      "sharedRecordedTitle": "{nickname}'s visited locations",
-      "recordedCount": "{visible} / {total} items",
+      "unvisitedBadge": "Not visited",
       "emptyVisited": "No visits recorded yet.",
       "nearbyLoading": "Getting your current location...",
       "nearbySummary": "Within 10 km, nearest first",
       "nearbyCount": "{count} locations",
+      "nearbyDirection": "{distance} to the {direction}",
+      "directions": {
+        "n": "north",
+        "ne": "northeast",
+        "e": "east",
+        "se": "southeast",
+        "s": "south",
+        "sw": "southwest",
+        "w": "west",
+        "nw": "northwest"
+      },
       "emptyNearby": "No locations found within 10 km.",
-      "openPostLink": "Open post link",
-      "loadMore": "Show {count} more"
+      "openPostLink": "Open post link"
     },
     "popup": {
       "uniqueVisitors": "Visited by {count} people",
@@ -1705,6 +1742,7 @@
       "addToItinerary": "Add to itinerary",
       "inItinerary": "Added to itinerary",
       "recordVisit": "Record visit",
+      "recordWithDetails": "Record with date & note",
       "editVisit": "Edit visit",
       "deleteVisited": "Delete visited status"
     },
@@ -1748,10 +1786,6 @@
       "clearItinerary": "Delete all planned stops?",
       "stopSharing": "Stop publishing your visit status? The shared URL will no longer work. Your nickname and ranking visibility setting will be kept."
     },
-    "aria": {
-      "edit": "Edit",
-      "delete": "Delete"
-    },
     "errors": {
       "locationsFetchFailed": "Failed to load the seichi map",
       "visitedFetchFailed": "Failed to load visit logs",
@@ -1773,22 +1807,34 @@
       "shareSaveFailed": "Failed to save the share URL",
       "shareDeleteFailed": "Failed to stop publishing",
       "shareCopyFailed": "Failed to copy the share URL"
+    },
+    "achievements": {
+      "open": "Open achievements",
+      "openOf": "Open {name}'s achievements"
     }
   },
   "SeichiMapRanking": {
     "home": "Home",
     "map": "Seichi Map",
     "title": "Seichi Map Rankings",
-    "description": "Rankings for the most visited locations and pioneers with the most visits.",
+    "description": "Rankings based on Seichi Map visits and levels.",
     "loading": "Loading rankings...",
     "error": "Failed to load rankings.",
     "anonymousVisitor": "Passerby Pioneer (nickname private)",
+    "backToMap": "Back to map",
+    "showMore": "Show more",
+    "tabs": {
+      "visits": "Visits",
+      "level": "Level",
+      "badges": "Badges",
+      "prefectures": "Prefectures",
+      "locations": "Locations",
+      "rare": "Rare Badges"
+    },
     "locations": {
       "title": "Most Visited Locations",
       "unit": "people",
       "visited": "Visited",
-      "openSeichiMap": "Seichi Map",
-      "openGoogleMap": "Google Map",
       "attribution": "Address information: Geospatial Information Authority of Japan (reverse geocoder and municipality data)",
       "empty": "No locations have been visited yet."
     },
@@ -1796,7 +1842,29 @@
       "title": "Pioneers with Most Visits",
       "nicknameNotice": "Nicknames are displayed only for people who make them public in rankings.",
       "unit": "visits",
+      "selfRank": "You: #{rank}",
       "empty": "No visits have been recorded yet."
+    },
+    "level": {
+      "title": "Highest-Level Pioneers",
+      "unit": "pt",
+      "empty": "No pioneers have earned badges yet."
+    },
+    "badges": {
+      "title": "Pioneers with the Most Badges",
+      "unit": "badges",
+      "empty": "No pioneers have earned badges yet."
+    },
+    "prefectures": {
+      "title": "Pioneers Who Visited the Most Prefectures",
+      "unit": "prefectures",
+      "empty": "No visits have been recorded yet."
+    },
+    "rare": {
+      "title": "Rarest Badges",
+      "unit": "holders",
+      "earned": "Earned",
+      "empty": "No badges have been earned yet."
     }
   },
   "Statistics": {
@@ -2657,6 +2725,83 @@
         "title": "Seichi Map",
         "description": "Explore places connected with her activities on a map."
       }
+    }
+  },
+  "SeichiMapAchievements": {
+    "title": "Achievements",
+    "notReady": "Achievements are being prepared. Please check back later.",
+    "preparing": "Coming soon",
+    "progressLabel": "Progress to the next grade",
+    "achievedAt": "Unlocked on {date}",
+    "requiredCount": "Unlocks at {count}",
+    "tier": {
+      "locations": "{count, plural, one {# spot} other {# spots}}",
+      "prefectures": "{count, plural, one {# prefecture} other {# prefectures}}",
+      "percent": "{value}%",
+      "complete": "Complete"
+    },
+    "toast": {
+      "unlockedTitle": "Achievement unlocked",
+      "item": "[{rarity}] {name} ({tier})",
+      "more": "{count} more achievements unlocked",
+      "summaryTitle": "Achievements unlocked",
+      "summary": "You unlocked {count} achievements from your past visits. Open the achievements button at the top right to see them."
+    },
+    "errors": {
+      "loadFailed": "Could not load achievements.",
+      "titleFailed": "Could not change your featured achievement."
+    },
+    "filterMap": "Show on map",
+    "filterMapLabel": "Show locations for {name} on the map",
+    "nextTargets": {
+      "title": "Almost unlocked",
+      "remainingLocations": "{count} more places",
+      "remainingPrefectures": "{count} more prefectures"
+    },
+    "filter": {
+      "label": "Achievements to show",
+      "all": "All",
+      "earned": "Unlocked",
+      "unearned": "Locked"
+    },
+    "titleOf": "{name}'s achievements",
+    "holderRate": "{rate} of players",
+    "noTitle": "No achievement",
+    "points": "{points} pt",
+    "earnedCount": "{earned}/{total} unlocked",
+    "levelProgress": "Level {level} ({current}/{span} pt to next level)",
+    "levelDetail": "Lv.{level} · {points} pt · {remaining} pt to next level",
+    "rarityCount": "{rarity} unlocked",
+    "equipped": "Featured",
+    "equipHint": "Click to feature",
+    "resetTitle": "Use automatic"
+  },
+  "SeichiMapAchievementAdmin": {
+    "title": "Achievement sync",
+    "description": "Rebuilds achievement target locations and prefectures from the latest map and re-evaluates every user's achievements. Unlocked achievements are never removed.",
+    "preview": "Check target locations",
+    "sync": "Sync and re-evaluate",
+    "syncing": "Syncing… (prefecture lookup can take about a minute)",
+    "summary": "KML locations: {locationCount} / Prefecture not resolved: {geocodePendingCount}",
+    "lastSynced": "Last synced: {date}",
+    "notSynced": "Not synced yet",
+    "kmlChanged": "The map has changed since the last sync",
+    "kmlUnchanged": "No changes since the last sync",
+    "overlapWarning": "Some achievements have so few locations that grades with the same count were merged automatically (numbers are grade levels).",
+    "denominators": "Target locations per achievement",
+    "achievement": "Achievement",
+    "denominator": "Targets",
+    "synced": "Synced ({locationCount} locations, {awardedCount} new grades awarded).",
+    "geocodePending": "{count} locations still have no prefecture. Please sync again.",
+    "errors": {
+      "forbidden": "Could not confirm admin permission. Check that you are signed in.",
+      "invalid_request": "The request is invalid.",
+      "conflict": "Another sync is running. Please try again later.",
+      "kml_unavailable": "Could not fetch the latest KML. Please try again.",
+      "invalid_kml": "The KML has no valid locations or contains invalid or duplicate locations. Nothing was synced.",
+      "invalid_master": "The achievement master data is invalid.",
+      "storage_failed": "Failed to read from or write to the database.",
+      "request_failed": "The request failed or its result could not be confirmed."
     }
   }
 }

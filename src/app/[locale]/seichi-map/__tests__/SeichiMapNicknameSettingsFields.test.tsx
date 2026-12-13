@@ -62,4 +62,26 @@ describe("SeichiMapNicknameSettingsFields", () => {
     expect(onVisibilityChange).toHaveBeenCalledWith(false);
     expect(screen.getByText("shareVisibilityNotice")).toBeVisible();
   });
+
+  it("入力中の値は呼び出し元が描き直さなくても表示され、初期値が変わったら置き換わる", () => {
+    const props = {
+      onNicknameChange: vi.fn(),
+      showNicknameInRanking: true,
+      onShowNicknameInRankingChange: vi.fn(),
+    };
+    const { rerender } = render(
+      <SeichiMapNicknameSettingsFields nickname="開拓者A" {...props} />,
+    );
+    const input = screen.getByLabelText("nicknameLabel");
+
+    // 呼び出し元は nickname を変えずに値だけ受け取る（ページ全体を描き直さない）
+    fireEvent.change(input, { target: { value: "開拓者AB" } });
+    expect(input).toHaveValue("開拓者AB");
+    rerender(<SeichiMapNicknameSettingsFields nickname="開拓者A" {...props} />);
+    expect(input).toHaveValue("開拓者AB");
+
+    // 保存などで初期値が変わったら、その値に置き換える
+    rerender(<SeichiMapNicknameSettingsFields nickname="開拓者C" {...props} />);
+    expect(input).toHaveValue("開拓者C");
+  });
 });
