@@ -270,7 +270,7 @@ test.describe("Player Control Bar", () => {
     );
   });
 
-  test("シアターボタンが表示されない幅ではシアターモードを強制解除する", async ({
+  test("縦向きではシアターモードを解除し、横向きに戻すと設定を復元する", async ({
     page,
   }) => {
     const theaterToggle = page.locator(
@@ -288,17 +288,27 @@ test.describe("Player Control Bar", () => {
       "シアターモードを終了",
     );
 
-    await page.setViewportSize({ width: 900, height: 900 });
+    // レイアウトは幅ではなく画面の向き（縦横比）で決まる。
+    // 縦向きではシアターモードを適用せず、トグルも表示しない。
+    const landscapeViewport = page.viewportSize();
+    await page.setViewportSize({ width: 600, height: 900 });
 
     await expect(theaterToggle).toBeHidden({ timeout: 10000 });
 
-    await expect
-      .poll(
-        async () =>
-          page.evaluate(() => localStorage.getItem("player-theater-mode")),
-        { timeout: 10000 },
-      )
-      .toBe("false");
+    // 設定値は保持され、横向きに戻すとシアターモードが復元される
+    expect(
+      await page.evaluate(() => localStorage.getItem("player-theater-mode")),
+    ).toBe("true");
+
+    if (landscapeViewport) {
+      await page.setViewportSize(landscapeViewport);
+    }
+
+    await expect(theaterToggle).toHaveAttribute(
+      "aria-label",
+      "シアターモードを終了",
+      { timeout: 10000 },
+    );
   });
 });
 
@@ -501,11 +511,22 @@ test.describe("同一動画内での曲切り替え", () => {
     test(`start/endの指定がある楽曲が一つの動画で連続再生される場合、正しくシークされる (${keyword})`, async ({
       page,
     }) => {
-      // 検索窓にキーワードを入力して絞り込み
-      const searchInput = page.getByRole("combobox", { name: /検索/ }).first();
-      await searchInput.fill(keyword);
-      await searchInput.press("Enter");
-      await page.waitForTimeout(3000);
+      // キーワードで絞り込んだ一覧を開き、絞り込みが反映されるまで待つ
+      await page.goto(`/watch?q=${encodeURIComponent(keyword)}`);
+      await expect
+        .poll(
+          async () => {
+            const text = await page
+              .getByText(/楽曲一覧 \(\d+曲\/\d+曲\)/)
+              .first()
+              .textContent()
+              .catch(() => null);
+            const match = text?.match(/\((\d+)曲\/(\d+)曲\)/);
+            return match ? Number(match[1]) < Number(match[2]) : false;
+          },
+          { timeout: 15000 },
+        )
+        .toBe(true);
 
       // song list の要素（data属性で video-id と start-time が付与されている）
       const songItems = page.locator("#song-list").locator("li");
@@ -542,17 +563,19 @@ test.describe("同一動画内での曲切り替え", () => {
       );
       const videoId = await songItems.nth(idxA).getAttribute("data-video-id");
 
+      const getIframeVideoId = async () => {
+        const src = await page
+          .locator('iframe[src*="youtube.com"]')
+          .first()
+          .getAttribute("src");
+        return src?.match(/\/embed\/([^?]+)/)?.[1];
+      };
+
       // 最初の曲をクリックして再生
       await songItems.nth(idxA).click();
-      await page.waitForTimeout(500);
 
-      // iframe は同じ videoId を使っていること
-      const frameSrc = await page
-        .locator('iframe[src*="youtube.com"]')
-        .first()
-        .getAttribute("src");
-      const iframeVid = frameSrc?.match(/\/embed\/([^?]+)/)?.[1];
-      expect(iframeVid).toBe(videoId);
+      // iframe が選択した曲の動画に切り替わるまで待つ
+      await expect.poll(getIframeVideoId, { timeout: 10000 }).toBe(videoId);
 
       // 同一動画内の次の曲をクリック（シークされるはず）
       await songItems.nth(idxB).click();
@@ -564,12 +587,7 @@ test.describe("同一動画内での曲切り替え", () => {
         .toContain(`t=${startB}`);
 
       // iframe の videoId は変わっていない（シークのみ）
-      const newFrameSrc = await page
-        .locator('iframe[src*="youtube.com"]')
-        .first()
-        .getAttribute("src");
-      const newIframeVid = newFrameSrc?.match(/\/embed\/([^?]+)/)?.[1];
-      expect(newIframeVid).toBe(videoId);
+      expect(await getIframeVideoId()).toBe(videoId);
     });
   }
 });
