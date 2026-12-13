@@ -13,6 +13,21 @@ type YouTubePlayerWithVideoData = YouTubePlayer & {
   getVideoData: () => YouTubeVideoData;
 };
 
+const PLAYER_STATE_PLAYING = 1;
+const PLAYER_STATE_PAUSED = 2;
+
+// 再生が一度始まっているか。未開始・バッファリング・頭出しの間は
+// getCurrentTime() が予約中のシーク先を返すことがあり、実際の位置とは限らない。
+const hasPlaybackStarted = (player: any) => {
+  if (typeof player?.getPlayerState !== "function") return false;
+  try {
+    const state = Number(player.getPlayerState());
+    return state === PLAYER_STATE_PLAYING || state === PLAYER_STATE_PAUSED;
+  } catch (_) {
+    return false;
+  }
+};
+
 type UseMainPlayerControlsOptions = {
   songs: Song[];
   allSongs: Song[];
@@ -361,14 +376,19 @@ export default function useMainPlayerControls({
         currentVideoId === previousVideoId &&
         globalPlayer.currentTime > 0 &&
         !hasRestoredPosition;
-      const shouldSeekToRequestedStart =
-        !shouldRestorePosition &&
-        pendingSeekRef.current === null &&
-        Number.isFinite(requestedStartTime) &&
-        requestedStartTime > 0;
+      // 復元でも曲の開始位置でも、合わせ方は同じ（再生開始後に PLAYING で補正）。
+      // TOP の Surprise me から /watch を開いた直後もここで復元扱いになるが、
+      // グローバルの再生位置には曲の開始秒が入っているので結果は変わらない。
+      const playbackTarget = shouldRestorePosition
+        ? Number(globalPlayer.currentTime)
+        : requestedStartTime;
+      const shouldSeekToPlaybackTarget =
+        (shouldRestorePosition || pendingSeekRef.current === null) &&
+        Number.isFinite(playbackTarget) &&
+        playbackTarget > 0;
 
-      initialPlaybackTargetRef.current = shouldSeekToRequestedStart
-        ? requestedStartTime
+      initialPlaybackTargetRef.current = shouldSeekToPlaybackTarget
+        ? playbackTarget
         : null;
 
       // 上の workaround が有効なケースでは、従来の初期 seek と競合すると
@@ -384,15 +404,18 @@ export default function useMainPlayerControls({
         );
       }
 
-      if (shouldSeekToRequestedStart && !shouldUseLoadVideoByIdWorkaround) {
-        initialStartSeekRef.current = requestedStartTime;
-        initialStartSeekRetryCountRef.current = 0;
-      } else if (!shouldRestorePosition) {
-        initialStartSeekRef.current = null;
-        initialStartSeekRetryCountRef.current = 0;
+      if (shouldRestorePosition) {
+        setHasRestoredPosition(true);
       }
 
-      if (shouldRestorePosition) {
+      if (shouldSeekToPlaybackTarget && !shouldUseLoadVideoByIdWorkaround) {
+        initialStartSeekRef.current = playbackTarget;
+        initialStartSeekRetryCountRef.current = 0;
+
+        // 再生開始前の seekTo は、スマホでは再生開始時に捨てられて 0 秒付近から
+        // 再生される（iframe の start 指定も効かなくなる）。再生前の位置合わせは
+        // iframe の start に任せ、すでに再生・一時停止している場合だけここで合わせる。
+        // 再生開始後のずれは handlePlayerStateChange が PLAYING で補正する。
         setTimeout(() => {
           const player = playerRef.current;
           const activeVideoId =
@@ -403,38 +426,27 @@ export default function useMainPlayerControls({
           if (!player || activeVideoId !== readyVideoId) {
             return;
           }
-          if (player && typeof player.seekTo === "function") {
-            player.seekTo(globalPlayer.currentTime, true);
-            lastKnownCurrentTimeRef.current = globalPlayer.currentTime;
-            setHasRestoredPosition(true);
-            initialStartSeekRef.current = null;
-            initialStartSeekRetryCountRef.current = 0;
-          }
-        }, 500);
-      } else if (
-        shouldSeekToRequestedStart &&
-        !shouldUseLoadVideoByIdWorkaround
-      ) {
-        setTimeout(() => {
-          const player = playerRef.current;
-          const activeVideoId =
-            playerRefVideoIdRef.current ??
-            (typeof player?.getVideoData === "function"
-              ? (player.getVideoData()?.video_id ?? null)
-              : null);
-          if (!player || activeVideoId !== readyVideoId) {
+          if (!hasPlaybackStarted(player)) {
             return;
           }
-          if (player && typeof player.seekTo === "function") {
-            player.seekTo(requestedStartTime, true);
-            lastKnownCurrentTimeRef.current = requestedStartTime;
-            setPlayerCurrentTime(requestedStartTime);
-            globalPlayer.setCurrentTime(requestedStartTime);
+          const playerTime = Number(player.getCurrentTime?.());
+          if (Number.isFinite(playerTime) && playerTime >= playbackTarget - 1) {
+            return;
+          }
+          if (typeof player.seekTo === "function") {
+            player.seekTo(playbackTarget, true);
+            lastKnownCurrentTimeRef.current = playbackTarget;
+            setPlayerCurrentTime(playbackTarget);
+            globalPlayer.setCurrentTime(playbackTarget);
             initialStartSeekRetryCountRef.current += 1;
           }
         }, 100);
-      } else if (currentVideoId !== previousVideoId) {
-        setHasRestoredPosition(false);
+      } else {
+        initialStartSeekRef.current = null;
+        initialStartSeekRetryCountRef.current = 0;
+        if (!shouldRestorePosition && currentVideoId !== previousVideoId) {
+          setHasRestoredPosition(false);
+        }
       }
 
       // if any seek was requested before the player was ready, perform it now
@@ -541,19 +553,22 @@ export default function useMainPlayerControls({
           }
         }
 
-        if (
+        // 未開始・バッファリング中は getCurrentTime() が予約中のシーク先を返し、
+        // 実際には 0 秒付近から再生が始まることがある（スマホで確認）。
+        // 開始位置への到達判定と補正シークは、再生中の時刻だけで行う。
+        const isPlayingState = event.data === PLAYER_STATE_PLAYING;
+        const hasPlayingTime =
+          isPlayingState &&
           typeof currentTime === "number" &&
-          Number.isFinite(currentTime) &&
-          currentTime >= requestedStartTime - 1
-        ) {
+          Number.isFinite(currentTime);
+
+        if (hasPlayingTime && currentTime >= requestedStartTime - 1) {
           initialStartSeekRef.current = null;
           initialPlaybackTargetRef.current = null;
           initialStartSeekRetryCountRef.current = 0;
           zeroStartSeekRetryAttemptedSongKeyRef.current = null;
         } else if (
-          event.data === 1 &&
-          typeof currentTime === "number" &&
-          Number.isFinite(currentTime) &&
+          hasPlayingTime &&
           currentTime <= 1 &&
           currentSongKey &&
           zeroStartSeekRetryAttemptedSongKeyRef.current !== currentSongKey &&
@@ -581,13 +596,9 @@ export default function useMainPlayerControls({
             } catch (_) {}
           }, 250);
         } else if (
+          hasPlayingTime &&
+          currentTime > 1 &&
           initialStartSeekRetryCountRef.current < 2 &&
-          !(
-            event.data === 1 &&
-            typeof currentTime === "number" &&
-            Number.isFinite(currentTime) &&
-            currentTime <= 1
-          ) &&
           typeof event.target.seekTo === "function"
         ) {
           event.target.seekTo(requestedStartTime, true);
