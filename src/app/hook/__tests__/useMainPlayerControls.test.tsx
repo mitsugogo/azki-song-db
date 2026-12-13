@@ -24,6 +24,8 @@ const createMockPlayer = (videoId = "vid1", title = "Song 1") => ({
   getCurrentTime: vi.fn(() => 0),
   getDuration: vi.fn(() => 100),
   getVideoData: vi.fn(() => ({ video_id: videoId, title })),
+  // 既定は未開始（-1）。自動再生が止められたスマホの ready 直後と同じ状態
+  getPlayerState: vi.fn(() => -1),
   seekTo: vi.fn(),
   loadVideoById: vi.fn(),
   cueVideoById: vi.fn(),
@@ -860,7 +862,7 @@ describe("useMainPlayerControls", () => {
     expect(mockPlayer.seekTo).toHaveBeenCalledWith(100, true); // playerDurationで制限
   });
 
-  it("再生位置の復元が機能する", () => {
+  it("再生位置の復元は再生開始後にシークする", () => {
     const mockGlobalPlayerWithTime = {
       ...mockGlobalPlayer,
       currentTime: 50,
@@ -891,10 +893,19 @@ describe("useMainPlayerControls", () => {
       } as any);
     });
 
+    expect(mockPlayer.seekTo).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.handlePlayerStateChange({
+        target: mockPlayer,
+        data: 1,
+      } as any);
+    });
+
     expect(mockPlayer.seekTo).toHaveBeenCalledWith(50, true);
   });
 
-  it("異なる動画の開始位置はready後に補正シークされる", () => {
+  it("readyの時点で再生中なら開始位置へシークする", () => {
     const { result } = renderHook(() =>
       useMainPlayerControls({
         songs: mockSongs,
@@ -904,6 +915,7 @@ describe("useMainPlayerControls", () => {
     );
 
     const mockPlayer = createMockPlayer("vid2", "Song 2");
+    mockPlayer.getPlayerState.mockReturnValue(1);
 
     act(() => {
       result.current.changeCurrentSong(mockSongs[1]);
@@ -919,7 +931,7 @@ describe("useMainPlayerControls", () => {
     expect(mockGlobalPlayer.setCurrentTime).toHaveBeenCalledWith(10);
   });
 
-  it("初回ロードで開始位置補正が外れた場合はstate changeで再試行する", () => {
+  it("再生開始前はシークせず、iframeのstart指定に任せる", () => {
     const { result } = renderHook(() =>
       useMainPlayerControls({
         songs: mockSongs,
@@ -941,15 +953,105 @@ describe("useMainPlayerControls", () => {
       } as any);
     });
 
-    expect(mockPlayer.seekTo).toHaveBeenCalledWith(10, true);
+    // 未開始（-1）・バッファリング（3）・頭出し（5）
+    for (const data of [-1, 3, 5]) {
+      act(() => {
+        result.current.handlePlayerStateChange({
+          target: mockPlayer,
+          data,
+        } as any);
+      });
+    }
 
+    expect(mockPlayer.seekTo).not.toHaveBeenCalled();
+
+    mockPlayer.getCurrentTime.mockReturnValue(10);
     act(() => {
       result.current.handlePlayerStateChange({
+        target: mockPlayer,
+        data: 1,
+      } as any);
+    });
+
+    expect(mockPlayer.seekTo).not.toHaveBeenCalled();
+    expect(result.current.isPlaying).toBe(true);
+  });
+
+  it("バッファリング中に開始位置を返しても、0秒付近から再生されたら補正する", () => {
+    const { result } = renderHook(() =>
+      useMainPlayerControls({
+        songs: mockSongs,
+        allSongs: mockSongs,
+        globalPlayer: mockGlobalPlayer,
+      }),
+    );
+
+    const mockPlayer = createMockPlayer("vid2", "Song 2");
+
+    act(() => {
+      result.current.changeCurrentSong(mockSongs[1]);
+    });
+
+    act(() => {
+      result.current.handlePlayerOnReady({
         target: mockPlayer,
       } as any);
     });
 
-    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(2);
+    // スマホでは再生前に getCurrentTime() が予約中の開始位置を返す
+    mockPlayer.getCurrentTime.mockReturnValue(10);
+    act(() => {
+      result.current.handlePlayerStateChange({
+        target: mockPlayer,
+        data: 3,
+      } as any);
+    });
+
+    // 実際の再生は 0 秒付近から始まる
+    mockPlayer.getCurrentTime.mockReturnValue(0.2);
+    act(() => {
+      result.current.handlePlayerStateChange({
+        target: mockPlayer,
+        data: 1,
+      } as any);
+    });
+
+    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(1);
+    expect(mockPlayer.seekTo).toHaveBeenCalledWith(10, true);
+    // 開始位置へ着くまでは再生中として扱わない
+    expect(result.current.isPlaying).toBe(false);
+  });
+
+  it("再生開始後に開始位置より手前にいる場合は補正シークする", () => {
+    const { result } = renderHook(() =>
+      useMainPlayerControls({
+        songs: mockSongs,
+        allSongs: mockSongs,
+        globalPlayer: mockGlobalPlayer,
+      }),
+    );
+
+    const mockPlayer = createMockPlayer("vid2", "Song 2");
+
+    act(() => {
+      result.current.changeCurrentSong(mockSongs[1]);
+    });
+
+    act(() => {
+      result.current.handlePlayerOnReady({
+        target: mockPlayer,
+      } as any);
+    });
+
+    mockPlayer.getCurrentTime.mockReturnValue(3);
+    act(() => {
+      result.current.handlePlayerStateChange({
+        target: mockPlayer,
+        data: 1,
+      } as any);
+    });
+
+    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(1);
     expect(mockPlayer.seekTo).toHaveBeenLastCalledWith(10, true);
   });
 
@@ -981,8 +1083,8 @@ describe("useMainPlayerControls", () => {
     });
 
     expect(result.current.currentSong).toEqual(mockSongs[1]);
-    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(2);
-    expect(mockPlayer.seekTo).toHaveBeenLastCalledWith(10, true);
+    // 再生開始前の ENDED ではシークしない（iframe の start 指定に任せる）
+    expect(mockPlayer.seekTo).not.toHaveBeenCalled();
   });
 
   it("0:00開始の曲が読み込み中にENDEDしても次の楽曲へ遷移しない", () => {
@@ -1038,7 +1140,7 @@ describe("useMainPlayerControls", () => {
       } as any);
     });
 
-    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(1);
+    expect(mockPlayer.seekTo).not.toHaveBeenCalled();
 
     act(() => {
       result.current.handlePlayerStateChange({
@@ -1047,7 +1149,7 @@ describe("useMainPlayerControls", () => {
       } as any);
     });
 
-    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(2);
+    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(1);
     expect(mockPlayer.seekTo).toHaveBeenLastCalledWith(10, true);
 
     act(() => {
@@ -1057,7 +1159,7 @@ describe("useMainPlayerControls", () => {
       } as any);
     });
 
-    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(2);
+    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(1);
   });
 
   it("通常動画でも0:00から再生開始した場合は補正シークを1回だけ試みる", () => {
@@ -1082,7 +1184,7 @@ describe("useMainPlayerControls", () => {
       } as any);
     });
 
-    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(1);
+    expect(mockPlayer.seekTo).not.toHaveBeenCalled();
 
     act(() => {
       result.current.handlePlayerStateChange({
@@ -1091,7 +1193,7 @@ describe("useMainPlayerControls", () => {
       } as any);
     });
 
-    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(2);
+    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(1);
     expect(mockPlayer.seekTo).toHaveBeenLastCalledWith(10, true);
 
     act(() => {
@@ -1101,7 +1203,7 @@ describe("useMainPlayerControls", () => {
       } as any);
     });
 
-    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(2);
+    expect(mockPlayer.seekTo).toHaveBeenCalledTimes(1);
   });
 
   it("共有iframeの別動画切替ではonReadyが再発火しなくても開始位置を補正する", () => {
@@ -1221,6 +1323,15 @@ describe("useMainPlayerControls", () => {
 
     expect(result.current.currentSong?.video_id).toBe("vid1");
     expect(Number(result.current.currentSong?.start)).toBe(0);
+    expect(mockPlayer.seekTo).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.handlePlayerStateChange({
+        target: mockPlayer,
+        data: 1,
+      } as any);
+    });
+
     expect(mockPlayer.seekTo).toHaveBeenCalledWith(387, true);
     expect(mockGlobalPlayer.setCurrentTime).toHaveBeenCalledWith(387);
   });
