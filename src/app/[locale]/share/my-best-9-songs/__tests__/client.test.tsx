@@ -788,7 +788,10 @@ describe("9選の枠ごとのお題編集", () => {
     choose("曲A");
     choose("曲A");
     fireEvent.click(categories);
-    fireEvent.click(screen.getByRole("option", { name: "全て", exact: true }));
+    // 再表示したドロップダウンは位置計算が終わるまで非表示になるため、表示を待つ
+    fireEvent.click(
+      await screen.findByRole("option", { name: "全て", exact: true }),
+    );
     const confirm = within(
       screen.getByRole("dialog", { name: "従来の選曲方法に戻しますか？" }),
     );
@@ -798,7 +801,9 @@ describe("9選の枠ごとのお題編集", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.keyDown(categories, { key: "Escape" });
     fireEvent.click(categories);
-    fireEvent.click(screen.getByRole("option", { name: "全て", exact: true }));
+    fireEvent.click(
+      await screen.findByRole("option", { name: "全て", exact: true }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "重複を除いて戻す" }));
     expect(readDraft().slotCategories).toBeUndefined();
     expect(readDraft().songs).toEqual([{ v: "song-a", s: "0" }]);
