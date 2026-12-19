@@ -162,7 +162,7 @@ test.describe("Discography page", () => {
     ).toBeVisible();
   });
 
-  test("album page groups AniAZ with original MV across album boundary", async ({
+  test("song page groups AniAZ with original MV across album boundary", async ({
     page,
   }) => {
     const songTemplate = getCachedSongs()[0] ?? {};
@@ -214,28 +214,33 @@ test.describe("Discography page", () => {
     });
     await waitForDiscographyTabs(page);
     await page.getByLabel(/Group by album|アルバムごとに表示/).click();
-    await page.locator('[title*="猫ならばいける"]').first().click();
+    await page.getByText("猫ならばいける", { exact: true }).first().click();
 
     await expect(
       page.getByRole("heading", { name: "猫ならばいける" }),
     ).toBeVisible({ timeout: 10000 });
 
-    const rows = page.getByRole("row").filter({
-      has: page.getByRole("link", { name: "猫ならばいける" }),
-    });
-    await expect(rows).toHaveCount(1);
+    // アルバム外のアニAZを含むリリースは、アルバムページではなく曲ページで
+    // オリジナルMVとバージョン切り替えとしてまとめて表示する
+    await expect(page).not.toHaveURL(/\/discography\/album\//);
 
-    const row = rows.first();
-    await expect(row.getByText("MV", { exact: true })).toBeVisible();
-    await expect(row.getByText("アニAZ", { exact: true })).toBeVisible();
+    const variants = page.getByRole("radiogroup", {
+      name: "動画バージョンを切り替え",
+    });
+    await expect(variants.getByRole("radio", { name: "MV" })).toBeChecked();
     await expect(
       page.locator(
         `a[href="https://www.youtube.com/watch?v=${originalMv.video_id}"]`,
       ),
     ).toBeVisible();
 
-    await row.getByText("アニAZ", { exact: true }).click();
-    await expect(row.getByRole("radio", { name: "アニAZ" })).toBeChecked();
+    await variants.getByText("アニAZ", { exact: true }).click();
+    await expect(variants.getByRole("radio", { name: "アニAZ" })).toBeChecked();
+    await expect(
+      page.locator(
+        `a[href="https://www.youtube.com/watch?v=${animatedMv.video_id}"]`,
+      ),
+    ).toBeVisible();
   });
 
   test("album toggle off opens Neko release variants without album navigation", async ({
@@ -265,25 +270,24 @@ test.describe("Discography page", () => {
     await waitForDiscographyTabs(page);
 
     await page.getByLabel(/Group by album|アルバムごとに表示/).click();
-    await page.locator('[title*="猫ならばいける"]').first().click();
+    await page.getByText("猫ならばいける", { exact: true }).first().click();
 
     await expect(page).not.toHaveURL(/\/discography\/album\//);
     await expect(
       page.getByRole("heading", { name: "猫ならばいける" }),
     ).toBeVisible();
-    await expect(page.getByText("MV", { exact: true })).toBeVisible();
-    await expect(page.getByText("アニAZ", { exact: true })).toBeVisible();
+    // 関連動画にも同じ切り替えが並ぶため、楽曲本体の切り替えに絞る
+    const variants = page
+      .getByRole("radiogroup", { name: "動画バージョンを切り替え" })
+      .first();
+    await expect(variants.getByText("MV", { exact: true })).toBeVisible();
+    await expect(variants.getByText("アニAZ", { exact: true })).toBeVisible();
     await expect(
       page.locator(
         `a[href="/discography/album/${encodeURIComponent("猫ならばいける")}"]`,
       ),
     ).toHaveCount(0);
-    await expect(
-      page
-        .locator('a[href^="/discography/originals/"]')
-        .filter({ hasText: "猫ならばいける" })
-        .first(),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/discography\/originals\/[^/]+$/);
   });
 
   test("song detail breadcrumbs point to virtual release album pages", async ({
