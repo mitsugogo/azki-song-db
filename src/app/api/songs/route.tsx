@@ -16,6 +16,7 @@ import {
   membersOnlySongRanges,
 } from "@/app/lib/membersOnlyAccess";
 import { Song } from "@/app/types/song";
+import { parseSceneSlugs, type SceneSlug } from "@/app/lib/scenes";
 
 const membersOnlyResponseHeaders = {
   "Cache-Control": privateSongsCacheControl,
@@ -71,7 +72,7 @@ export async function GET(request: Request) {
     const publicRanges = [
       // 翻訳用マップ
       "artists!A:C",
-      "song_titles!A:E",
+      "song_titles!A:F",
 
       // データ
       "歌枠2021以前!A:L",
@@ -147,6 +148,7 @@ export async function GET(request: Request) {
         key: "song_tags",
         aliases: ["song_tags（カンマ区切り）", "楽曲タグ", "song_tags"],
       },
+      { key: "scenes", aliases: ["シーン", "scenes", "scene"] },
       { key: "extra", aliases: ["備考", "extra", "note"] },
       { key: "milestones", aliases: ["マイルストーン", "milestones"] },
       { key: "album", aliases: ["アルバム", "album"] },
@@ -176,6 +178,7 @@ export async function GET(request: Request) {
     const artistAliasesMap: Record<string, string[]> = {};
     const titleAliasesMap: Record<string, string[]> = {};
     const titleSongTagsMap: Record<string, string[]> = {};
+    const titleScenesMap: Record<string, SceneSlug[]> = {};
 
     const sheetsArr = response.data.sheets || [];
 
@@ -275,8 +278,18 @@ export async function GET(request: Request) {
                 vals[colMap["song_tags"]].formattedValue ||
                 ""
               : "") || "";
+          const scenes =
+            (colMap["scenes"] !== -1 && vals[colMap["scenes"]]
+              ? vals[colMap["scenes"]].userEnteredValue?.stringValue ||
+                vals[colMap["scenes"]].formattedValue ||
+                ""
+              : "") || "";
           if (title && artist) {
             const key = `${normalize(title)}|${normalize(artist)}`;
+            const sceneSlugs = parseSceneSlugs(scenes);
+            if (sceneSlugs.length) {
+              titleScenesMap[key] = sceneSlugs;
+            }
             titlesMap[key] = titleEn || "";
             if (aliases) {
               titleAliasesMap[key] = splitSearchAliases(aliases);
@@ -471,6 +484,7 @@ export async function GET(request: Request) {
             .map((t) => t.trim())
             .filter(Boolean),
           song_tags: titleSongTagsMap[titleAliasKey] ?? [],
+          scenes: titleScenesMap[titleAliasKey] ?? [],
           extra: getStr("extra"),
           milestones: getStr("milestones")
             .split(/[,,、]/)

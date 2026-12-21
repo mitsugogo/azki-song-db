@@ -12,6 +12,7 @@ import { HomeEventsSection } from "../home/HomeEventsSection";
 import { HomeOngoingEventNotice } from "../home/HomeOngoingEventNotice";
 import { HomeLinksAndMeta } from "../home/HomeLinksAndMeta";
 import { HomeRecommendedSongsSection } from "../home/HomeRecommendedSongsSection";
+import { HomeSceneChipsSection } from "../home/HomeSceneChipsSection";
 import { RecentUpdatesSection } from "../home/RecentUpdatesSection";
 import { HomeTimelineSection } from "../home/HomeTimelineSection";
 import { HomeViewMilestonesSection } from "../home/HomeViewMilestonesSection";
@@ -75,6 +76,8 @@ export default function ClientTop() {
             <HomeLatestVideoSection isLoading={isLoading} songs={allSongs} />
 
             <HomeOngoingEventNotice events={eventItems} />
+
+            <HomeSceneChipsSection isLoading={isLoading} songs={allSongs} />
 
             <HomeRecommendedSongsSection
               isLoading={isLoading}

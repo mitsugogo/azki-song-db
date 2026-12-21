@@ -58,7 +58,7 @@ describe("songs route", () => {
 
     const args = getMock.mock.calls[0]?.[0];
     expect(args?.ranges).toEqual(
-      expect.arrayContaining(["artists!A:C", "song_titles!A:E"]),
+      expect.arrayContaining(["artists!A:C", "song_titles!A:F"]),
     );
     expect(args?.ranges).not.toEqual(
       expect.arrayContaining([...membersOnlySongRanges]),
@@ -427,6 +427,7 @@ describe("songs route", () => {
                       { formattedValue: "title_en" },
                       { formattedValue: "検索別名" },
                       { formattedValue: "楽曲タグ" },
+                      { formattedValue: "シーン" },
                     ],
                   },
                   {
@@ -439,6 +440,7 @@ describe("songs route", () => {
                         formattedValue:
                           "ラブライブ！,アニソン、キャラソン,冬ソング",
                       },
+                      { formattedValue: "ドライブ、チル,未定義のシーン" },
                     ],
                   },
                 ],
@@ -498,6 +500,7 @@ describe("songs route", () => {
         sing: "AZKi、星街すいせい",
         sing_aliases: ["あずき", "ほしまち", "すいせい"],
         song_tags: ["ラブライブ！", "アニソン", "キャラソン", "冬ソング"],
+        scenes: ["drive", "chill"],
       }),
     );
   });
