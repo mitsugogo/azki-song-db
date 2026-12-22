@@ -2676,11 +2676,7 @@
       "focus": "作業用",
       "energize": "元気を出したい",
       "emotional": "しっとり・泣ける",
-      "sleep": "おやすみ",
-      "spring": "春",
-      "summer": "夏",
-      "autumn": "秋",
-      "winter": "冬"
+      "sleep": "おやすみ"
     },
     "summaries": {
       "drive": "テンポがよく、サビで開ける曲",
@@ -2688,11 +2684,7 @@
       "focus": "中くらいのテンポで、作業のじゃまをしない曲",
       "energize": "アップテンポで盛り上がる曲",
       "emotional": "聴き入るバラード、歌詞が刺さる曲",
-      "sleep": "静かで、ピアノやアコースティック中心の曲",
-      "spring": "春の歌",
-      "summer": "夏の歌",
-      "autumn": "秋の歌",
-      "winter": "冬の歌"
+      "sleep": "静かで、ピアノやアコースティック中心の曲"
     },
     "countLabel": "曲数",
     "count": {

@@ -14,7 +14,7 @@ type HomeSceneChipsSectionProps = {
 
 /**
  * トップの「シーンで聴く」チップ。
- * 曲数がそろったシーンだけを出し、季節は今の季節だけを出す。
+ * 曲数がそろったシーンだけを出す。
  */
 export const HomeSceneChipsSection = memo(function HomeSceneChipsSection({
   isLoading,

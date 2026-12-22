@@ -4,7 +4,6 @@ import { decodePlaylistUrlParam, encodePlaylistUrlParam } from "../playlistUrl";
 import {
   buildScenePlaylist,
   countSceneSongs,
-  getCurrentSeasonSlug,
   getSceneRecordings,
   getVisibleScenes,
   isSceneRecording,
@@ -148,30 +147,15 @@ describe("getVisibleScenes", () => {
       }),
     );
 
-  it("曲数が足りないシーンと、今の季節以外の季節は出さない", () => {
-    const songs = [
-      ...many("drive", 15),
-      ...many("chill", 3),
-      ...many("winter", 15),
-      ...many("summer", 15),
-    ];
-    const december = new Date("2026-12-21T15:00:00Z");
-    expect(
-      getVisibleScenes(songs, december).map(({ scene }) => scene.slug),
-    ).toEqual(["drive", "winter"]);
+  it("曲数が足りないシーンは出さない", () => {
+    const songs = [...many("drive", 15), ...many("chill", 3)];
+    expect(getVisibleScenes(songs).map(({ scene }) => scene.slug)).toEqual([
+      "drive",
+    ]);
   });
 
-  it("季節は日本時間の月で決める", () => {
-    // UTC では 8月31日だが、日本時間では 9月1日
-    expect(getCurrentSeasonSlug(new Date("2026-08-31T16:00:00Z"))).toBe(
-      "autumn",
-    );
-    expect(getCurrentSeasonSlug(new Date("2026-03-01T00:00:00+09:00"))).toBe(
-      "spring",
-    );
-    expect(getCurrentSeasonSlug(new Date("2027-02-15T00:00:00+09:00"))).toBe(
-      "winter",
-    );
+  it("季節の名前はシーンとして読まない", () => {
+    expect(parseSceneSlugs("夏、冬,spring")).toEqual([]);
   });
 });
 

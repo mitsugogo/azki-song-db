@@ -9,18 +9,15 @@ import {
  * シーン別プレイリストの語彙。
  * song_titles の「シーン」列には日本語名（ドライブ、チル…）かスラッグ（drive、chill…）を
  * カンマまたは読点区切りで入れる。並び順はチップの表示順。
+ * 季節は既存の春ソング・夏ソング・冬ソングと重なるため、シーンには入れない。
  */
 export const SCENES = [
-  { slug: "drive", ja: "ドライブ", kind: "mood" },
-  { slug: "chill", ja: "チル", kind: "mood" },
-  { slug: "focus", ja: "作業用", kind: "mood" },
-  { slug: "energize", ja: "元気を出したい", kind: "mood" },
-  { slug: "emotional", ja: "しっとり・泣ける", kind: "mood" },
-  { slug: "sleep", ja: "おやすみ", kind: "mood" },
-  { slug: "spring", ja: "春", kind: "season", months: [3, 4, 5] },
-  { slug: "summer", ja: "夏", kind: "season", months: [6, 7, 8] },
-  { slug: "autumn", ja: "秋", kind: "season", months: [9, 10, 11] },
-  { slug: "winter", ja: "冬", kind: "season", months: [12, 1, 2] },
+  { slug: "drive", ja: "ドライブ" },
+  { slug: "chill", ja: "チル" },
+  { slug: "focus", ja: "作業用" },
+  { slug: "energize", ja: "元気を出したい" },
+  { slug: "emotional", ja: "しっとり・泣ける" },
+  { slug: "sleep", ja: "おやすみ" },
 ] as const;
 
 export type SceneDefinition = (typeof SCENES)[number];
@@ -153,36 +150,11 @@ export function countSceneSongs(songs: Song[]) {
   return counts;
 }
 
-/** 日本時間の月から今の季節のシーンを返す。 */
-export function getCurrentSeasonSlug(date = new Date()): SceneSlug {
-  const month = Number(
-    new Intl.DateTimeFormat("en-US", {
-      month: "numeric",
-      timeZone: "Asia/Tokyo",
-    }).format(date),
-  );
-  const season = SCENES.find(
-    (scene) =>
-      scene.kind === "season" &&
-      (scene.months as readonly number[]).includes(month),
-  );
-  return season?.slug ?? "winter";
-}
-
-/**
- * トップに出すシーン。曲数が足りないシーンと、今の季節以外の季節は出さない。
- */
-export function getVisibleScenes(
-  songs: Song[],
-  date = new Date(),
-  minSongs = SCENE_MIN_SONGS,
-) {
+/** トップに出すシーン。曲数が足りないシーンは出さない。 */
+export function getVisibleScenes(songs: Song[], minSongs = SCENE_MIN_SONGS) {
   const counts = countSceneSongs(songs);
-  const season = getCurrentSeasonSlug(date);
   return SCENES.filter(
-    (scene) =>
-      (scene.kind === "mood" || scene.slug === season) &&
-      (counts.get(scene.slug) ?? 0) >= minSongs,
+    (scene) => (counts.get(scene.slug) ?? 0) >= minSongs,
   ).map((scene) => ({ scene, count: counts.get(scene.slug) ?? 0 }));
 }
 

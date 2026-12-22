@@ -2674,11 +2674,7 @@
       "focus": "Focus",
       "energize": "Energize",
       "emotional": "Emotional",
-      "sleep": "Sleep",
-      "spring": "Spring",
-      "summer": "Summer",
-      "autumn": "Autumn",
-      "winter": "Winter"
+      "sleep": "Sleep"
     },
     "summaries": {
       "drive": "Upbeat songs that open up in the chorus",
@@ -2686,11 +2682,7 @@
       "focus": "Mid-tempo songs that stay out of your way",
       "energize": "Up-tempo songs to lift you up",
       "emotional": "Ballads and songs with lyrics that hit home",
-      "sleep": "Quiet songs led by piano or acoustic sound",
-      "spring": "Songs about spring",
-      "summer": "Songs about summer",
-      "autumn": "Songs about autumn",
-      "winter": "Songs about winter"
+      "sleep": "Quiet songs led by piano or acoustic sound"
     },
     "countLabel": "Songs",
     "count": {
