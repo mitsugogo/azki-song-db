@@ -18,6 +18,8 @@ const song = (overrides: Partial<Song>): Song =>
     title: "曲",
     artist: "AZKi",
     hl: { ja: { title: overrides.title ?? "曲", artist: "AZKi", artists: [] } },
+    sing: "AZKi",
+    sings: ["AZKi"],
     video_id: "video00001",
     start: 0,
     tags: ["オリ曲MV"],
@@ -50,7 +52,7 @@ describe("isSceneRecording", () => {
     ).toBe(true);
   });
 
-  it("歌枠、ライブ、shorts、耐久、コーラスのみ、メン限、動画なしは外す", () => {
+  it("歌枠、ライブ、shorts、耐久、コーラスのみ、メン限、動画なし、AZKiさんが歌っていない動画は外す", () => {
     expect(isSceneRecording(song({ tags: ["歌枠", "2026歌枠"] }))).toBe(false);
     expect(isSceneRecording(song({ tags: ["記念ライブ", "3Dライブ"] }))).toBe(
       false,
@@ -63,6 +65,18 @@ describe("isSceneRecording", () => {
       isSceneRecording(song({ tags: ["カバー曲MV", "コーラス参加"] })),
     ).toBe(false);
     expect(isSceneRecording(song({ is_members_only: true }))).toBe(false);
+    expect(
+      isSceneRecording(
+        song({
+          tags: ["カバー曲", "アートトラック"],
+          sing: "さくらみこ",
+          sings: ["さくらみこ"],
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isSceneRecording(song({ sing: "AZKi、ときのそら", sings: [] })),
+    ).toBe(true);
     expect(isSceneRecording(song({ video_id: "" }))).toBe(false);
   });
 });

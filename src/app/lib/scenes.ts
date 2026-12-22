@@ -76,13 +76,15 @@ const SOURCE_TAGS = new Set([
 
 /**
  * シーン再生に使える歌唱かどうか。
- * オリ曲・カバー曲の動画（MV、アートトラック、歌ってみた）だけを対象にし、
+ * AZKiさんが歌っているオリ曲・カバー曲の動画（MV、アートトラック、歌ってみた）だけを対象にし、
  * 歌い終わりの時刻を持たない歌枠やライブの行は使わない。
  */
 export function isSceneRecording(song: Song) {
   const tags = song.tags ?? [];
+  const singers = song.sings?.length ? song.sings : [song.sing ?? ""];
   return (
     !song.is_members_only &&
+    singers.some((singer) => singer.includes("AZKi")) &&
     !!song.video_id?.trim() &&
     tags.some((tag) => SOURCE_TAGS.has(tag)) &&
     !tags.some((tag) => EXCLUDED_TAGS.has(tag)) &&
