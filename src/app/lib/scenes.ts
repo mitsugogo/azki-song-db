@@ -23,8 +23,8 @@ export const SCENES = [
 export type SceneDefinition = (typeof SCENES)[number];
 export type SceneSlug = SceneDefinition["slug"];
 
-/** トップにチップを出すのに必要な最低曲数（約1時間分）。 */
-export const SCENE_MIN_SONGS = 15;
+/** トップにチップを出すのに必要な最低曲数（約40分）。 */
+export const SCENE_MIN_SONGS = 10;
 
 export const SCENE_COUNT_OPTIONS = ["10", "20", "all"] as const;
 export type SceneCountOption = (typeof SCENE_COUNT_OPTIONS)[number];
