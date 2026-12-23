@@ -52,6 +52,9 @@ vi.mock("../HomeLinksAndMeta", () => ({ HomeLinksAndMeta: () => null }));
 vi.mock("../HomeRecommendedSongsSection", () => ({
   HomeRecommendedSongsSection: () => null,
 }));
+vi.mock("../HomeSceneChipsSection", () => ({
+  HomeSceneChipsSection: () => null,
+}));
 vi.mock("../RecentUpdatesSection", () => ({
   RecentUpdatesSection: () => null,
 }));

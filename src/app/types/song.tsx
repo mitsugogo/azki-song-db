@@ -49,6 +49,8 @@ export interface Song {
   year: number;
   tags: string[];
   song_tags?: string[];
+  /** song_titles の「シーン」列から読み込んだシーンのスラッグ */
+  scenes?: string[];
   milestones: string[];
   extra?: string;
   live_call?: string;

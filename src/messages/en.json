@@ -407,6 +407,9 @@
     "shareLinkTooltip": "Copy a link to share this mode",
     "showMoreSongModes": "Show more",
     "showFewerSongModes": "Show less",
+    "scenesLabel": "Scenes",
+    "scenesTitle": "Listen by scene",
+    "scenesAria": "Scene playlists",
     "recommendedLabel": "Recommended",
     "recommendedTitle": "Recommended songs",
     "latestVideoTitle": "Latest video",
@@ -2658,5 +2661,53 @@
         "description": "Explore places connected with her activities on a map."
       }
     }
+  },
+  "Scenes": {
+    "home": "Home",
+    "title": "Listen by scene",
+    "description": "Play AZKi's original songs and covers that fit a scene, such as driving, chilling or focusing.",
+    "sceneTitle": "{name}",
+    "sceneDescription": "Turn AZKi's original songs and covers that fit \"{name}\" into a playlist and play them right away.",
+    "names": {
+      "drive": "Drive",
+      "chill": "Chill",
+      "focus": "Focus",
+      "energize": "Energize",
+      "emotional": "Emotional",
+      "sleep": "Sleep"
+    },
+    "summaries": {
+      "drive": "Upbeat songs that open up in the chorus",
+      "chill": "Laid-back songs to listen to in the background",
+      "focus": "Mid-tempo songs that stay out of your way",
+      "energize": "Up-tempo songs to lift you up",
+      "emotional": "Ballads and songs with lyrics that hit home",
+      "sleep": "Quiet songs led by piano or acoustic sound"
+    },
+    "countLabel": "Songs",
+    "count": {
+      "10": "10 songs",
+      "20": "20 songs",
+      "all": "All"
+    },
+    "kindLabel": "Pick from",
+    "kind": {
+      "all": "All",
+      "original": "Originals",
+      "cover": "Covers"
+    },
+    "preferMv": "Prefer music videos",
+    "shufflePlay": "Shuffle play",
+    "reshuffle": "Reshuffle",
+    "saveToLibrary": "Save to my playlists",
+    "saved": "Saved to my playlists",
+    "playlistName": "Scene: {name}",
+    "songCount": "{count, plural, one {# song} other {# songs}}",
+    "loading": "Loading songs…",
+    "empty": "No songs have been added to this scene yet.",
+    "sourceMv": "MV",
+    "sourceArtTrack": "Art track",
+    "sourceOther": "Video",
+    "otherScenes": "Other scenes"
   }
 }
