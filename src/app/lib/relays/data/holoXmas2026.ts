@@ -228,12 +228,12 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "talk",
         },
         {
-          time: 338,
+          time: 327,
           title: "ローリンガール / wowaka",
           kind: "song",
         },
         {
-          time: 566,
+          time: 561,
           title: "IRIS OUT / 米津玄師",
           kind: "song",
         },
@@ -248,7 +248,7 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "talk",
         },
         {
-          time: 989,
+          time: 983,
           title: "白金ディスコ / 阿良々木月火（井口裕香）",
           kind: "song",
         },
@@ -1003,12 +1003,12 @@ export const holoXmasRelay2026: RelayEvent = {
       archive: "available",
       entries: [
         {
-          time: 101,
+          time: 94,
           title: "あいさつ",
           kind: "talk",
         },
         {
-          time: 203,
+          time: 198,
           title: "ロマンスの神様 / 広瀬香美",
           kind: "song",
         },
