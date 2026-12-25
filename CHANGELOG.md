@@ -1,5 +1,50 @@
 # Changelog
 
+## [2.56.0](https://github.com/mitsugogo/azki-song-db/compare/v2.55.2...v2.56.0) (2026-12-25)
+
+### Features
+
+* **relay:** 前後の枠ボタンをホロメンのアイコン付きにし、切り替えのバッジを外す ([6436108](https://github.com/mitsugogo/azki-song-db/commit/6436108368f776aa60ae8edd40958038fcda03b9))
+* リレー再生の操作バーと動画情報を /watch と同じ表示にし、メニューに追加する ([cf76d0e](https://github.com/mitsugogo/azki-song-db/commit/cf76d0eb1ae5683c67b79636195d973d418a3fa0))
+* リレー歌枠を配信順に続けて再生する試作ページを追加 ([8c32755](https://github.com/mitsugogo/azki-song-db/commit/8c32755511f54e411bffe5f82c045d0900b0a146))
+
+### Bug Fixes
+
+* **relay:** YouTubeのタイムスタンプコメントでセトリ時刻を補正 ([3b3bff1](https://github.com/mitsugogo/azki-song-db/commit/3b3bff1cac4b1fa23a97d27ae02fd792a4840a28))
+* **relay:** いろは・フレアの枠のセトリ時刻をYouTubeコメントに合わせる ([e2b1e04](https://github.com/mitsugogo/azki-song-db/commit/e2b1e04eb43af31e166851f9b7a533302c41484d))
+
+## [2.55.2](https://github.com/mitsugogo/azki-song-db/compare/v2.55.1...v2.55.2) (2026-12-13)
+
+### Bug Fixes
+
+* スマホで Surprise me が動画の先頭から再生される問題を直す ([58cb32b](https://github.com/mitsugogo/azki-song-db/commit/58cb32b5ea7ab8c916ee431c9b94fff19008fae6))
+
+## [2.55.1](https://github.com/mitsugogo/azki-song-db/compare/v2.55.0...v2.55.1) (2026-12-11)
+
+### Bug Fixes
+
+* Search Console の確認用ファイルを旧ドメインで返す ([2aaeed1](https://github.com/mitsugogo/azki-song-db/commit/2aaeed1c4c9fdaee9e8f14d6b7ca4cdb1c690ea7))
+
+## [2.55.0](https://github.com/mitsugogo/azki-song-db/compare/v2.54.0...v2.55.0) (2026-12-11)
+
+### Features
+
+* robots.txt を追加して GPTBot の巡回を断る ([729c235](https://github.com/mitsugogo/azki-song-db/commit/729c2359f2fb69c69d977700e5f04bc2a66739ee))
+
+### Bug Fixes
+
+* effect と minimatch の脆弱性を override で解消する ([11e7352](https://github.com/mitsugogo/azki-song-db/commit/11e7352536a8662073a0c6feb590a65644a80793))
+
+### Performance Improvements
+
+* /watch と OG 画像の曲情報を lookup API を経由せずに引く ([e1df133](https://github.com/mitsugogo/azki-song-db/commit/e1df133e98994a8891c4f1c3e63fd9989e47fdfe))
+* public ファイルと build-info.json の取り直しを減らす ([2342220](https://github.com/mitsugogo/azki-song-db/commit/2342220962593c392af2d40d9ec1108975cec9b7))
+* Speed Insights の送信とセッションの取り直しを減らす ([1de0e50](https://github.com/mitsugogo/azki-song-db/commit/1de0e502d5f61d25fd0f0f2825253df2c6b7c9c1))
+* TOP のタイムラインは最新のアーカイブだけを近づいてから読む ([49103cc](https://github.com/mitsugogo/azki-song-db/commit/49103ccbdf2f3d5242e1712cc8e0b9954efe950e))
+* フォントを Google Fonts から直接読む ([6c1b3d7](https://github.com/mitsugogo/azki-song-db/commit/6c1b3d786e2f9ea889ca6c3938cb374f19ffa690))
+* 一覧系の API に本文から計算した ETag を付ける ([8367f0b](https://github.com/mitsugogo/azki-song-db/commit/8367f0b20d9b2427320e59c7cd7d8907891bc6d9))
+* 聖地マップはアーカイブの動画情報だけを読む ([f56ff19](https://github.com/mitsugogo/azki-song-db/commit/f56ff195300ee1cf4f58947b9257c3f598f20214))
+
 ## [2.54.0](https://github.com/mitsugogo/azki-song-db/compare/v2.53.1...v2.54.0) (2026-12-03)
 
 ### Features

@@ -19,8 +19,11 @@ export default function ClientProviders({
 }: {
   children: React.ReactNode;
 }) {
+  // The session is read on each page load, and sign-in or sign-out in another
+  // tab still syncs through next-auth's broadcast, so the session is not
+  // refetched every time the window regains focus.
   return (
-    <SessionProvider>
+    <SessionProvider refetchOnWindowFocus={false}>
       <AdminModeProvider>
         <UserLibraryProvider>
           <GlobalPlayerProvider>

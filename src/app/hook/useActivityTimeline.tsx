@@ -106,6 +106,13 @@ type UseActivityTimelineOptions = {
   songUpdateLimit?: number;
   archiveLimit?: number;
   preferSongUpdates?: boolean;
+  /**
+   * Fetch only as many recent archives as the limits can show. Ignored with
+   * `dateRange`, which needs every archive.
+   */
+  recentArchivesOnly?: boolean;
+  /** When false, archives are not fetched yet and the timeline stays loading. */
+  archivesEnabled?: boolean;
   viewMilestonePeriod?: Period;
   dateRange?: ActivityTimelineDateRange;
   includeFutureScheduledItems?: boolean;
@@ -119,6 +126,7 @@ export type ActivityTimelineDateRange = {
 const DEFAULT_ACTIVITY_LIMIT = 20;
 const DEFAULT_SONG_UPDATE_LIMIT = 8;
 const DEFAULT_ARCHIVE_LIMIT = 8;
+const RECENT_ARCHIVE_MARGIN = 40;
 
 function getDateTime(value: string | number | Date | null | undefined) {
   if (!value) {
@@ -428,11 +436,25 @@ export default function useActivityTimeline({
   songUpdateLimit = DEFAULT_SONG_UPDATE_LIMIT,
   archiveLimit = DEFAULT_ARCHIVE_LIMIT,
   preferSongUpdates = false,
+  recentArchivesOnly = false,
+  archivesEnabled = true,
   viewMilestonePeriod = "30d",
   dateRange,
   includeFutureScheduledItems = false,
 }: UseActivityTimelineOptions) {
-  const { items: archives, isLoading: isArchivesLoading } = useArchives();
+  // Each song update hides the archives of its video, normally one, so the
+  // newest archiveLimit + songUpdateLimit archives leave enough. The margin
+  // covers videos listed twice in the archive sheet.
+  const recentArchiveLimit =
+    recentArchivesOnly && !dateRange
+      ? archiveLimit +
+        (preferSongUpdates ? songUpdateLimit : 0) +
+        RECENT_ARCHIVE_MARGIN
+      : undefined;
+  const { items: archives, isLoading: isArchivesLoading } = useArchives({
+    recentLimit: recentArchiveLimit,
+    enabled: archivesEnabled,
+  });
   const { data: viewStatisticsByVideoId, loading: isViewMilestonesLoading } =
     useReleaseViewCounts(viewMilestonePeriod, enabled);
 

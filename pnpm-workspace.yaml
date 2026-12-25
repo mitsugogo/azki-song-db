@@ -3,9 +3,7 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   # Allow the requested Next.js release before the 72-hour delay.
   - next@16.4.3
-  - eslint-config-next@16.4.3
   - "@next/env@16.4.3"
-  - "@next/eslint-plugin-next@16.4.3"
   - "@next/swc-darwin-arm64@16.4.3"
   - "@next/swc-darwin-x64@16.4.3"
   - "@next/swc-linux-arm64-gnu@16.4.3"
@@ -31,13 +29,15 @@ overrides:
   mysql2: 3.23.1
   qs: 6.16.1
   # Keep legacy minimatch 3 callers on their existing CommonJS API.
-  "minimatch@>=7.0.0 <11.0.1": 11.0.1
+  "minimatch@>=7.0.0 <11.0.10": 11.0.10
   "brace-expansion@<1.1.21": 1.1.21
   "brace-expansion@>=4.0.0 <5.0.12": 5.0.12
   "basic-ftp@<6.2.4": 6.2.4
   "fflate@>=0.7.0 <0.7.5": 0.7.5
   "zod@<4.6.6": 4.6.6
   deepmerge-ts: 8.0.2
+  # @prisma/config pins effect 3.20.0 (GHSA-7589-6fvf-x4pw).
+  "effect@<3.22.1": 3.22.1
 
 allowBuilds:
   "@parcel/watcher": true

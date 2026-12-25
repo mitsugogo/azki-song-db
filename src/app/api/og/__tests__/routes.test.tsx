@@ -34,8 +34,11 @@ vi.mock("next/og", () => ({
 }));
 
 vi.mock("@/app/lib/server/fetchSongs", () => ({
-  fetchSongMetadataLookup: fetchLookupMock,
   fetchSongsFromApiWithRecentFallback: fetchWithFallbackMock,
+}));
+
+vi.mock("@/app/lib/server/songMetadataLookup", () => ({
+  fetchSongMetadataLookup: fetchLookupMock,
 }));
 
 vi.mock("@/app/api/og/ogDesign", async (importOriginal) => {

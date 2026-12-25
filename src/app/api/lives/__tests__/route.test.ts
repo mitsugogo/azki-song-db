@@ -123,6 +123,14 @@ describe("GET /api/lives", () => {
     expect(response.headers.get("vercel-cache-tag")).toBe(
       "dataset:core,lives,lives:list",
     );
+    expect(response.headers.get("etag")).toMatch(/^"[A-Za-z0-9_-]{43}"$/);
+  });
+
+  it("同じ内容なら作り直しても同じETagを返す", async () => {
+    const first = await GET();
+    const second = await GET();
+
+    expect(second.headers.get("etag")).toBe(first.headers.get("etag"));
   });
 
   it("取得失敗時は500を返す", async () => {

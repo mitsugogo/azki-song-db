@@ -48,7 +48,7 @@ const setupSeichiMapPopupMocks = async (page: Page) => {
     });
   });
 
-  await page.route("**/api/archives", async (route) => {
+  await page.route("**/api/archives?fields=video", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",

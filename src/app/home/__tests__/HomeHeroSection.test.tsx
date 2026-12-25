@@ -14,9 +14,6 @@ vi.mock("react-youtube", () => ({
     return <div data-testid="hero-video" />;
   },
 }));
-vi.mock("next/font/google", () => ({
-  Zen_Maru_Gothic: () => ({ className: "test-font" }),
-}));
 vi.mock("../HomeSearchPanel", () => ({ HomeSearchPanel: () => null }));
 
 const song = {

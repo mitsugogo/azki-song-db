@@ -7,10 +7,9 @@
     "published": "Published:",
     "updated": "Last updated:",
     "services": {
-      "google": "Google Privacy Policy (Google sign-in, YouTube and Google Maps)",
+      "google": "Google Privacy Policy (Google sign-in, YouTube, Google Maps and Google Fonts)",
       "youtubeTerms": "YouTube Terms of Service",
       "analytics": "Vercel Web Analytics privacy information",
-      "speedInsights": "Vercel Speed Insights privacy information",
       "osm": "OpenStreetMap Foundation Privacy Policy",
       "gsi": "Geospatial Information Authority of Japan Privacy Policy"
     }
@@ -141,9 +140,9 @@
       },
       {
         "id": "analytics",
-        "heading": "Analytics and performance measurement",
+        "heading": "Analytics",
         "paragraphs": [
-          "The Site uses Vercel Web Analytics and Vercel Speed Insights to understand usage and improve performance. Information such as pages viewed, referrers, browser and device types, country or region, and performance measurements is sent to Vercel for statistics and measurement.",
+          "The Site uses Vercel Web Analytics to understand usage. Information such as pages viewed, referrers, browser and device types, and country or region is sent to Vercel for statistics.",
           "Vercel Web Analytics does not use third-party analytics cookies and, according to Vercel's documentation, focuses on aggregated statistics. This is separate from the Site's sign-in cookies and the handling of information by Google, YouTube and map services. See Vercel's documentation linked below for details."
         ]
       },
@@ -151,7 +150,7 @@
         "id": "externalServices",
         "heading": "External services and disclosure",
         "paragraphs": [
-          "The Site uses Google sign-in, embedded YouTube videos, Google Maps, OpenStreetMap, GSI map tiles and other services. When you display or use them, information such as your IP address, browser information and viewing activity may be processed by those services. Linked websites are also subject to their respective policies.",
+          "The Site uses Google sign-in, embedded YouTube videos, Google Maps, OpenStreetMap, GSI map tiles, Google Fonts for displaying text and other services. When you display or use them, information such as your IP address, browser information and viewing activity may be processed by those services. Linked websites are also subject to their respective policies.",
           "External services are used as needed for authentication, hosting, data storage and analytics. The operator does not disclose your saved information to third parties except for publishing or sharing you choose, processing needed to provide the service, legal requirements and similar circumstances."
         ]
       },
@@ -222,7 +221,9 @@
     "whereMyRobocosanBegan": "Where did your Roboco-san journey begin?",
     "categoryArchive": "storage",
     "repertoire": "Songs AZKi Has Sung",
-    "aboutAzki": "Who is AZKi?"
+    "aboutAzki": "Who is AZKi?",
+    "categoryHololive": "hololive",
+    "relay": "Relay streams"
   },
   "SearchInput": {
     "search": "Search",
@@ -671,6 +672,14 @@
     "membersOnlyAccess": {
       "title": "Unlock Members-only Data | {siteName}",
       "description": "Enter the shared password to enable member-only sheet data on this device."
+    },
+    "relay": {
+      "title": "Relay streams",
+      "description": "Play every slot of {hashtag} back to back, in relay order."
+    },
+    "relayIndex": {
+      "title": "Relay streams",
+      "description": "Play hololive relay singing streams back to back, in relay order."
     }
   },
   "MembersOnlyAccess": {
@@ -2804,5 +2813,19 @@
       "storage_failed": "Failed to read from or write to the database.",
       "request_failed": "The request failed or its result could not be confirmed."
     }
+  },
+  "Relay": {
+    "breadcrumb": "Relay streams",
+    "summary": "{slots} slots · {songs} songs",
+    "timeline": "Relay slots",
+    "previous": "Previous",
+    "next": "Next",
+    "songs": "{count, plural, one {# song} other {# songs}}",
+    "unarchived": "No archive",
+    "skipped": "Skipped {members} (no archive)",
+    "finished": "You reached the end of the relay",
+    "restart": "Play again",
+    "indexDescription": "Play hololive relay singing streams back to back, in relay order.",
+    "eventSummary": "{date} · {slots} slots · {songs} songs"
   }
 }

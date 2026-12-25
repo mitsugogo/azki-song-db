@@ -17,7 +17,6 @@ export function LoadingProvider({ children }: { children: React.ReactNode }) {
   // ナビゲーションが変わったら自動的に loading を解除
   useEffect(() => {
     if (loading) setLoading(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
   return (

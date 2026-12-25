@@ -1,5 +1,6 @@
 import { google, sheets_v4 } from "googleapis";
 import { NextResponse } from "next/server";
+import { jsonWithEtag } from "@/app/lib/server/jsonWithEtag";
 import { ChannelEntry } from "@/app/types/api/yt/channels";
 import { buildVercelCacheTagHeader, cacheTags } from "@/app/lib/cacheTags";
 
@@ -132,7 +133,7 @@ export async function GET() {
     }
 
     const now = new Date();
-    return NextResponse.json(channels, {
+    return jsonWithEtag(channels, {
       headers: {
         "Cache-Control":
           "public, max-age=0, must-revalidate, s-maxage=86400, stale-while-revalidate=300",

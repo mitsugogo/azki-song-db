@@ -125,6 +125,8 @@ type Props = {
   isTheaterMode: boolean;
   onToggleTheaterMode: () => void;
   showTheaterToggle?: boolean;
+  /** お気に入り・共有・プレイリストなど、曲に対する操作を出すか */
+  showSongActions?: boolean;
 };
 
 export default function PlayerControlsBar({
@@ -165,6 +167,7 @@ export default function PlayerControlsBar({
   isTheaterMode,
   onToggleTheaterMode,
   showTheaterToggle,
+  showSongActions = true,
 }: Props) {
   const t = useTranslations("Watch.playerControls");
 
@@ -858,7 +861,7 @@ export default function PlayerControlsBar({
           )}
 
           {/* PC */}
-          {isPcScreen && currentSong && (
+          {isPcScreen && currentSong && showSongActions && (
             <>
               {/* Favorite button */}
               <Tooltip
@@ -1053,7 +1056,7 @@ export default function PlayerControlsBar({
           )}
 
           {/* Mobile */}
-          {!isPcScreen && currentSong && (
+          {!isPcScreen && currentSong && showSongActions && (
             <div className="relative" ref={menuRef}>
               <button
                 type="button"

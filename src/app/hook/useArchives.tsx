@@ -8,13 +8,40 @@ const cachedArchives = new Map<string, ArchiveItem[]>();
 const cachedFetchedAt = new Map<string, string>();
 const archivesPromise = new Map<string, Promise<any>>();
 
-const useArchives = () => {
-  const cacheKey = "archives";
+const ALL_ARCHIVES_ENDPOINT = "/api/archives";
+
+type UseArchivesOptions = {
+  /**
+   * Fetch only the newest N archives, without timestamp comments. The full
+   * list is used instead when this page session already has it.
+   */
+  recentLimit?: number;
+  /** When false, nothing is fetched and the hook stays loading. */
+  enabled?: boolean;
+};
+
+const getEndpoint = (recentLimit?: number) =>
+  recentLimit
+    ? `${ALL_ARCHIVES_ENDPOINT}?limit=${recentLimit}&fields=summary`
+    : ALL_ARCHIVES_ENDPOINT;
+
+const useArchives = ({
+  recentLimit,
+  enabled = true,
+}: UseArchivesOptions = {}) => {
+  const endpoint = getEndpoint(recentLimit);
   const [items, setItems] = useState<ArchiveItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
+    const cacheKey = cachedArchives.has(ALL_ARCHIVES_ENDPOINT)
+      ? ALL_ARCHIVES_ENDPOINT
+      : endpoint;
     const cached = cachedArchives.get(cacheKey);
     if (cached) {
       setItems(cached);
@@ -27,10 +54,10 @@ const useArchives = () => {
     }
 
     let mounted = true;
-    const endpoint = "/api/archives";
+    setIsLoading(true);
 
     if (!archivesPromise.has(cacheKey)) {
-      archivesPromise.set(cacheKey, fetchJsonDedup<ArchiveItem[]>(endpoint));
+      archivesPromise.set(cacheKey, fetchJsonDedup<ArchiveItem[]>(cacheKey));
     }
 
     const promise = archivesPromise.get(cacheKey);
@@ -62,6 +89,9 @@ const useArchives = () => {
             member_only: item?.member_only === true,
             participants: parseArchiveParticipants(item?.participants),
             importance: normalizeActivityImportance(item?.importance),
+            ...(typeof item?.is_shorts === "boolean"
+              ? { is_shorts: item.is_shorts }
+              : {}),
           }))
           .filter((item: ArchiveItem) => item.title && item.video_id);
 
@@ -95,7 +125,7 @@ const useArchives = () => {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [enabled, endpoint]);
 
   return { items, isLoading, fetchedAt };
 };

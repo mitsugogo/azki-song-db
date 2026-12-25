@@ -775,7 +775,9 @@ const getYouTubeThumbnailUrl = (videoId: string) =>
 const loadArchiveVideoMeta = async (
   locations: Pick<SeichiMapLocation, "description">[],
 ): Promise<Record<string, ArchiveVideoMeta>> => {
-  const archivesResponse = await fetch("/api/archives").catch(() => null);
+  const archivesResponse = await fetch("/api/archives?fields=video").catch(
+    () => null,
+  );
   const archiveVideoMeta: Record<string, ArchiveVideoMeta> = {};
 
   if (archivesResponse?.ok) {

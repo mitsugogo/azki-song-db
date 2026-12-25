@@ -15,4 +15,6 @@ export interface ArchiveItem {
   member_only?: boolean;
   participants?: string[];
   importance?: ActivityImportance;
+  /** Only in the summary view of /api/archives, which omits timestamp_comment. */
+  is_shorts?: boolean;
 }

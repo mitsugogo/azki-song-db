@@ -1,4 +1,5 @@
 import type { ActivityTimelineItem } from "../hook/useActivityTimeline";
+import { isShortsArchive, isShortsText } from "./archiveShorts";
 
 export type ActivityTimelineDisplayFilters = {
   includeShorts: boolean;
@@ -7,9 +8,6 @@ export type ActivityTimelineDisplayFilters = {
   includeViewMilestones: boolean;
   includeAnniversaries: boolean;
 };
-
-const isShortsText = (value: string | undefined) =>
-  /[#＃]\s*shorts\b/i.test(value || "");
 
 const isShortsSong = (
   item: Extract<ActivityTimelineItem, { kind: "song_update" }>,
@@ -21,23 +19,13 @@ const isShortsSong = (
       isShortsText(song.title),
   );
 
-const isShortsArchive = (
-  item: Extract<ActivityTimelineItem, { kind: "archive" }>,
-) =>
-  [
-    item.archive.title,
-    item.archive.topic,
-    item.archive.description,
-    item.archive.timestamp_comment,
-  ].some(isShortsText);
-
 export function isShortsActivityItem(item: ActivityTimelineItem) {
   if (item.kind === "song_update") {
     return isShortsSong(item);
   }
 
   if (item.kind === "archive") {
-    return isShortsArchive(item);
+    return isShortsArchive(item.archive);
   }
 
   return false;

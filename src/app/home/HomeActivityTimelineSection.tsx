@@ -31,8 +31,7 @@ export const HomeActivityTimelineSection = memo(
     milestones,
     songs,
   }: HomeActivityTimelineSectionProps) {
-    const [shouldLoadViewStatistics, setShouldLoadViewStatistics] =
-      useState(false);
+    const [isNearViewport, setIsNearViewport] = useState(false);
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
     const { ref, entry } = useIntersection<HTMLElement>({
       rootMargin: "420px 0px",
@@ -41,7 +40,7 @@ export const HomeActivityTimelineSection = memo(
 
     useEffect(() => {
       if (entry?.isIntersecting) {
-        setShouldLoadViewStatistics(true);
+        setIsNearViewport(true);
       }
     }, [entry?.isIntersecting]);
 
@@ -56,7 +55,9 @@ export const HomeActivityTimelineSection = memo(
       songUpdateLimit: 80,
       archiveLimit: 80,
       preferSongUpdates: true,
-      enabled: shouldLoadViewStatistics,
+      recentArchivesOnly: true,
+      archivesEnabled: isNearViewport,
+      enabled: isNearViewport,
     });
     const visibleItems = useMemo(
       () => items.slice(0, visibleCount),
@@ -69,7 +70,7 @@ export const HomeActivityTimelineSection = memo(
         items={visibleItems}
         isLoading={isLoading}
         isViewMilestonesLoading={isViewMilestonesLoading}
-        shouldLoadViewStatistics={shouldLoadViewStatistics}
+        shouldLoadViewStatistics={isNearViewport}
         channels={channels}
         hasMoreItems={items.length > visibleItems.length}
         onShowMore={() => setVisibleCount((count) => count + PAGE_SIZE)}

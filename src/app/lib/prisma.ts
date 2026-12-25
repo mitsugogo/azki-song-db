@@ -3,9 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { buildMariaDbConnectionOptions } from "./prismaConnection";
 
 declare global {
-  // eslint-disable-next-line no-var
   var prisma: PrismaClient | undefined;
-  // eslint-disable-next-line no-var
   var prismaSchemaVersion: string | undefined;
 }
 
