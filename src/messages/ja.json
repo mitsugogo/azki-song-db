@@ -221,7 +221,9 @@
     "whereMyRobocosanBegan": "あなたのロボ子さんはどこから？",
     "categoryArchive": "保管庫",
     "repertoire": "歌ったことがある楽曲",
-    "aboutAzki": "AZKiさんってどんな人？"
+    "aboutAzki": "AZKiさんってどんな人？",
+    "categoryHololive": "ホロライブ",
+    "relay": "リレー歌枠"
   },
   "SearchInput": {
     "search": "検索",
@@ -668,6 +670,14 @@
     "membersOnlyAccess": {
       "title": "メンバー限定コンテンツ解除 | {siteName}",
       "description": "所定のパスワードで有効化する、メンバー限定シートを含むデータの端末内閲覧"
+    },
+    "relay": {
+      "title": "リレー歌枠",
+      "description": "{hashtag} の各枠を、配信順に続けて再生できます。"
+    },
+    "relayIndex": {
+      "title": "リレー歌枠",
+      "description": "ホロライブのリレー歌枠を、配信順に続けて再生できます。"
     }
   },
   "MembersOnlyAccess": {
@@ -2660,5 +2670,19 @@
         "description": "AZKiさんの活動に縁のある場所を、地図から探す。"
       }
     }
+  },
+  "Relay": {
+    "breadcrumb": "リレー歌枠",
+    "summary": "{slots}枠・{songs}曲",
+    "timeline": "リレーの枠",
+    "previous": "前の枠",
+    "next": "次の枠",
+    "songs": "{count}曲",
+    "unarchived": "アーカイブなし",
+    "skipped": "{members}さんの枠はアーカイブがないため飛ばしました",
+    "finished": "リレーを最後まで再生しました",
+    "restart": "最初から",
+    "indexDescription": "ホロライブのリレー歌枠を、配信順に続けて再生できます。",
+    "eventSummary": "{date}・{slots}枠・{songs}曲"
   }
 }

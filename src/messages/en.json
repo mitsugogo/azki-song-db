@@ -221,7 +221,9 @@
     "whereMyRobocosanBegan": "Where did your Roboco-san journey begin?",
     "categoryArchive": "storage",
     "repertoire": "Songs AZKi Has Sung",
-    "aboutAzki": "Who is AZKi?"
+    "aboutAzki": "Who is AZKi?",
+    "categoryHololive": "hololive",
+    "relay": "Relay streams"
   },
   "SearchInput": {
     "search": "Search",
@@ -670,6 +672,14 @@
     "membersOnlyAccess": {
       "title": "Unlock Members-only Data | {siteName}",
       "description": "Enter the shared password to enable member-only sheet data on this device."
+    },
+    "relay": {
+      "title": "Relay streams",
+      "description": "Play every slot of {hashtag} back to back, in relay order."
+    },
+    "relayIndex": {
+      "title": "Relay streams",
+      "description": "Play hololive relay singing streams back to back, in relay order."
     }
   },
   "MembersOnlyAccess": {
@@ -2658,5 +2668,19 @@
         "description": "Explore places connected with her activities on a map."
       }
     }
+  },
+  "Relay": {
+    "breadcrumb": "Relay streams",
+    "summary": "{slots} slots · {songs} songs",
+    "timeline": "Relay slots",
+    "previous": "Previous",
+    "next": "Next",
+    "songs": "{count, plural, one {# song} other {# songs}}",
+    "unarchived": "No archive",
+    "skipped": "Skipped {members} (no archive)",
+    "finished": "You reached the end of the relay",
+    "restart": "Play again",
+    "indexDescription": "Play hololive relay singing streams back to back, in relay order.",
+    "eventSummary": "{date} · {slots} slots · {songs} songs"
   }
 }
