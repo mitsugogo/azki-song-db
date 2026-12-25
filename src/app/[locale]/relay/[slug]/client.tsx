@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Badge, Breadcrumbs, Button } from "@mantine/core";
-import { HiChevronRight } from "react-icons/hi";
+import { Alert, Badge, Breadcrumbs, Button, Tooltip } from "@mantine/core";
+import { HiChevronLeft, HiChevronRight } from "react-icons/hi";
 import { useLocale, useTranslations } from "next-intl";
 import YouTube, { YouTubeEvent } from "react-youtube";
 import type { Options } from "youtube-player/dist/types";
@@ -12,6 +12,8 @@ import NowPlayingSongInfo from "@/app/components/NowPlayingSongInfo";
 import useControlBar from "@/app/hook/useControlBar";
 import { useOptionalGlobalPlayer } from "@/app/hook/useGlobalPlayer";
 import useYoutubeVideoInfo from "@/app/hook/useYoutubeVideoInfo";
+import useChannels from "@/app/hook/useChannels";
+import ChannelAvatar from "@/app/components/ChannelAvatar";
 import type { Song } from "@/app/types/song";
 import type { RelayEvent, RelaySlot } from "@/app/types/relay";
 import {
@@ -26,6 +28,10 @@ import {
   toRelayVideoTiming,
 } from "@/app/lib/relays/relayPlayback";
 import { buildRelaySlotSongs } from "@/app/lib/relays/relaySongs";
+import {
+  buildMemberIconMap,
+  findMemberIcon,
+} from "@/app/lib/relays/memberIcons";
 
 type YouTubeTarget = {
   loadVideoById: (args: { videoId: string; startSeconds?: number }) => void;
@@ -62,6 +68,47 @@ const crumbLinkClass =
   "flex items-center font-medium text-gray-500 dark:text-gray-200 lg:text-sm";
 const crumbSeparatorClass =
   "mx-0.5 h-3.5 w-3.5 text-gray-400 lg:mx-1 lg:h-4 lg:w-4";
+
+function SlotJumpButton({
+  direction,
+  label,
+  member,
+  iconUrl,
+  disabled,
+  onClick,
+}: {
+  direction: "previous" | "next";
+  label: string;
+  member?: string;
+  iconUrl: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const title = member ? `${label}：${member}` : label;
+  const avatar = member ? (
+    <ChannelAvatar name={member} iconUrl={iconUrl} size={26} resolution={88} />
+  ) : null;
+  return (
+    <Tooltip label={title} disabled={disabled} withArrow>
+      <Button
+        variant="default"
+        size="sm"
+        radius="xl"
+        disabled={disabled}
+        onClick={onClick}
+        aria-label={title}
+        className="px-1.5"
+        leftSection={
+          direction === "previous" ? <HiChevronLeft size={16} /> : avatar
+        }
+        rightSection={
+          direction === "next" ? <HiChevronRight size={16} /> : avatar
+        }
+        styles={{ section: { margin: 0 } }}
+      />
+    </Tooltip>
+  );
+}
 
 export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
   const t = useTranslations("Relay");
@@ -108,6 +155,8 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
   const nextSlot = nextIndex >= 0 ? slots[nextIndex] : undefined;
   const { videoInfo: currentInfo } = useYoutubeVideoInfo(slot?.videoId);
   const { videoInfo: nextInfo } = useYoutubeVideoInfo(nextSlot?.videoId);
+  const { channels } = useChannels();
+  const memberIcons = useMemo(() => buildMemberIconMap(channels), [channels]);
 
   const endSeconds = useMemo(() => {
     if (!slot || !nextSlot) return null;
@@ -379,34 +428,28 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
                     {slot.member}
                   </span>
                 </p>
-                <Badge
-                  variant="light"
-                  color={endSeconds === null ? "gray" : "pink"}
-                  className="max-w-full"
-                >
-                  {endSeconds === null
-                    ? t("handoffAtEnd")
-                    : t("handoffAt", { time: formatRelayTime(endSeconds) })}
-                </Badge>
               </div>
-              <Button.Group className="shrink-0">
-                <Button
-                  size="xs"
-                  variant="default"
+              <div className="flex shrink-0 items-center gap-2">
+                <SlotJumpButton
+                  direction="previous"
+                  label={t("previous")}
+                  member={slots[previousIndex]?.member}
+                  iconUrl={findMemberIcon(
+                    memberIcons,
+                    slots[previousIndex]?.member,
+                  )}
                   disabled={previousIndex < 0}
                   onClick={() => goToSlot(previousIndex)}
-                >
-                  {t("previous")}
-                </Button>
-                <Button
-                  size="xs"
-                  variant="default"
+                />
+                <SlotJumpButton
+                  direction="next"
+                  label={t("next")}
+                  member={nextSlot?.member}
+                  iconUrl={findMemberIcon(memberIcons, nextSlot?.member)}
                   disabled={nextIndex < 0}
                   onClick={() => goToSlot(nextIndex, { auto: true })}
-                >
-                  {t("next")}
-                </Button>
-              </Button.Group>
+                />
+              </div>
             </div>
           ) : null}
 

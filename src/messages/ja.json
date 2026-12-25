@@ -2680,8 +2680,6 @@
     "songs": "{count}曲",
     "unarchived": "アーカイブなし",
     "skipped": "{members}さんの枠はアーカイブがないため飛ばしました",
-    "handoffAt": "{time}で次の枠へ",
-    "handoffAtEnd": "最後まで流して次の枠へ",
     "finished": "リレーを最後まで再生しました",
     "restart": "最初から",
     "indexDescription": "ホロライブのリレー歌枠を、配信順に続けて再生できます。",

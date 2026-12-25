@@ -2678,8 +2678,6 @@
     "songs": "{count, plural, one {# song} other {# songs}}",
     "unarchived": "No archive",
     "skipped": "Skipped {members} (no archive)",
-    "handoffAt": "Next slot at {time}",
-    "handoffAtEnd": "Next slot after the archive ends",
     "finished": "You reached the end of the relay",
     "restart": "Play again",
     "indexDescription": "Play hololive relay singing streams back to back, in relay order.",
