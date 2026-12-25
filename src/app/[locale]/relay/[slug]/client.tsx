@@ -7,7 +7,6 @@ import { useLocale, useTranslations } from "next-intl";
 import YouTube, { YouTubeEvent } from "react-youtube";
 import type { Options } from "youtube-player/dist/types";
 import { Link } from "@/i18n/navigation";
-import { breadcrumbClasses, pageClasses } from "@/app/theme";
 import PlayerControlsBar from "@/app/components/PlayerControlsBar";
 import NowPlayingSongInfo from "@/app/components/NowPlayingSongInfo";
 import useControlBar from "@/app/hook/useControlBar";
@@ -55,6 +54,14 @@ function formatClock(iso: string, locale: string) {
 }
 
 const noop = () => {};
+
+// スマホでは囲み枠をやめて小さな文字だけにし、見出しまでの余白を詰める
+const mobileBreadcrumbClass =
+  "mb-1 flex min-w-0 gap-x-0 overflow-x-auto whitespace-nowrap text-xs lg:mb-5 lg:rounded-md lg:bg-light-gray-100 lg:px-5 lg:py-3 lg:dark:bg-gray-800";
+const crumbLinkClass =
+  "flex items-center font-medium text-gray-500 dark:text-gray-200 lg:text-sm";
+const crumbSeparatorClass =
+  "mx-0.5 h-3.5 w-3.5 text-gray-400 lg:mx-1 lg:h-4 lg:w-4";
 
 export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
   const t = useTranslations("Relay");
@@ -274,30 +281,35 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
   const previousIndex = findPreviousPlayableIndex(slots, slotIndex);
 
   return (
-    <div className={pageClasses.shell}>
-      <Breadcrumbs
-        className={breadcrumbClasses.root}
-        separator={<HiChevronRight className={breadcrumbClasses.separator} />}
-      >
-        <Link href="/" className={breadcrumbClasses.link}>
-          HOME
-        </Link>
-        <Link href="/relay" className={breadcrumbClasses.link}>
-          {t("breadcrumb")}
-        </Link>
-        <Link href={`/relay/${event.slug}`} className={breadcrumbClasses.link}>
+    <div className="grow overflow-auto pb-8 lg:p-6 lg:pb-10">
+      {/* スマホでは /watch と同じく動画を画面幅いっぱいに出すため、余白は各ブロックで持つ */}
+      <div className="px-4 pt-3 sm:px-6 lg:px-0 lg:pt-0">
+        <Breadcrumbs
+          className={mobileBreadcrumbClass}
+          separator={<HiChevronRight className={crumbSeparatorClass} />}
+        >
+          <Link href="/" className={crumbLinkClass}>
+            HOME
+          </Link>
+          <Link href="/relay" className={crumbLinkClass}>
+            {t("breadcrumb")}
+          </Link>
+          <Link href={`/relay/${event.slug}`} className={crumbLinkClass}>
+            {event.title}
+          </Link>
+        </Breadcrumbs>
+
+        <h1 className="text-xl font-extrabold leading-tight text-gray-900 dark:text-gray-100 lg:mb-2 lg:text-2xl">
           {event.title}
-        </Link>
-      </Breadcrumbs>
+        </h1>
+        <p className="mb-3 mt-1 text-xs text-gray-600 dark:text-gray-300 lg:mb-6 lg:mt-0 lg:text-sm lg:leading-6">
+          {t("summary", { slots: slots.length, songs: songCount })}
+        </p>
+      </div>
 
-      <h1 className={pageClasses.heading}>{event.title}</h1>
-      <p className={pageClasses.description}>
-        {t("summary", { slots: slots.length, songs: songCount })}
-      </p>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
+      <div className="grid gap-4 lg:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
         <div className="min-w-0">
-          <div className="relative aspect-video w-full overflow-hidden rounded-t-lg bg-black">
+          <div className="relative aspect-video w-full overflow-hidden bg-black lg:rounded-t-lg">
             {initialVideo ? (
               <YouTube
                 videoId={initialVideo.videoId}
@@ -359,22 +371,25 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
           ) : null}
 
           {slot ? (
-            <div className="mt-3 flex flex-wrap items-center gap-3 px-2 lg:px-0">
-              <p className="min-w-0 grow truncate text-sm text-gray-600 dark:text-gray-300">
-                #{slot.order} {formatClock(slot.scheduledAt, locale)}{" "}
-                <span className="font-bold text-gray-900 dark:text-gray-100">
-                  {slot.member}
-                </span>
-              </p>
-              <Badge
-                variant="light"
-                color={endSeconds === null ? "gray" : "pink"}
-              >
-                {endSeconds === null
-                  ? t("handoffAtEnd")
-                  : t("handoffAt", { time: formatRelayTime(endSeconds) })}
-              </Badge>
-              <Button.Group>
+            <div className="mt-3 flex items-center gap-3 px-4 sm:px-6 lg:px-0">
+              <div className="flex min-w-0 grow flex-wrap items-center gap-x-3 gap-y-1">
+                <p className="min-w-0 max-w-full truncate text-sm text-gray-600 dark:text-gray-300">
+                  #{slot.order} {formatClock(slot.scheduledAt, locale)}{" "}
+                  <span className="font-bold text-gray-900 dark:text-gray-100">
+                    {slot.member}
+                  </span>
+                </p>
+                <Badge
+                  variant="light"
+                  color={endSeconds === null ? "gray" : "pink"}
+                  className="max-w-full"
+                >
+                  {endSeconds === null
+                    ? t("handoffAtEnd")
+                    : t("handoffAt", { time: formatRelayTime(endSeconds) })}
+                </Badge>
+              </div>
+              <Button.Group className="shrink-0">
                 <Button
                   size="xs"
                   variant="default"
@@ -397,7 +412,7 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
 
           {skipped.length > 0 ? (
             <Alert
-              className="mt-3"
+              className="mx-4 mt-3 sm:mx-6 lg:mx-0"
               variant="light"
               color="gray"
               withCloseButton
@@ -410,7 +425,11 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
           ) : null}
 
           {finished ? (
-            <Alert className="mt-3" variant="light" color="pink">
+            <Alert
+              className="mx-4 mt-3 sm:mx-6 lg:mx-0"
+              variant="light"
+              color="pink"
+            >
               <div className="flex flex-wrap items-center gap-3">
                 <span>{t("finished")}</span>
                 <Button
@@ -424,26 +443,28 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
             </Alert>
           ) : null}
 
-          <NowPlayingSongInfo
-            currentSong={currentSong}
-            allSongs={slotSongs}
-            searchTerm=""
-            isPlaying={isPlaying}
-            hideFutureSongs={hideFutureSongs}
-            setHideFutureSongs={setHideFutureSongs}
-            setSearchTerm={noop}
-            setOpenShereModal={noop}
-            changeCurrentSong={changeCurrentSong}
-            videoTitle={videoTitle}
-            videoInfo={currentInfo}
-            showSongDetail={false}
-            showAdminTools={false}
-          />
+          <div className="px-2 sm:px-4 lg:px-0">
+            <NowPlayingSongInfo
+              currentSong={currentSong}
+              allSongs={slotSongs}
+              searchTerm=""
+              isPlaying={isPlaying}
+              hideFutureSongs={hideFutureSongs}
+              setHideFutureSongs={setHideFutureSongs}
+              setSearchTerm={noop}
+              setOpenShereModal={noop}
+              changeCurrentSong={changeCurrentSong}
+              videoTitle={videoTitle}
+              videoInfo={currentInfo}
+              showSongDetail={false}
+              showAdminTools={false}
+            />
+          </div>
         </div>
 
         <ol
           aria-label={t("timeline")}
-          className="max-h-[70vh] overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700"
+          className="mx-4 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 sm:mx-6 lg:mx-0 lg:max-h-[70vh]"
         >
           {slots.map((item, index) => {
             const playable = isPlayableSlot(item);
