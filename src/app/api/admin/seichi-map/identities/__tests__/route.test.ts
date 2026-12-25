@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getAdminSession, preview, apply } = vi.hoisted(() => ({
-  getAdminSession: vi.fn(),
+const { getSeichiMapAdminSession, preview, apply } = vi.hoisted(() => ({
+  getSeichiMapAdminSession: vi.fn(),
   preview: vi.fn(),
   apply: vi.fn(),
 }));
-vi.mock("@/app/lib/admin", () => ({ getAdminSession }));
+vi.mock("@/app/lib/admin", () => ({ getSeichiMapAdminSession }));
 vi.mock("@/app/lib/server/seichiMapIdentityRegistry", () => ({
   previewSeichiMapIdentityRegistry: preview,
   applySeichiMapIdentityRegistry: apply,
@@ -38,7 +38,7 @@ const request = (
 describe("POST /api/admin/seichi-map/identities", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    getAdminSession.mockResolvedValue({ user: { id: "admin" } });
+    getSeichiMapAdminSession.mockResolvedValue({ user: { id: "admin" } });
     preview.mockResolvedValue({
       baseVersion: 0,
       candidateHash: "a".repeat(64),
@@ -47,7 +47,7 @@ describe("POST /api/admin/seichi-map/identities", () => {
   });
 
   it("非管理者はKML取得やDB操作を実行できない", async () => {
-    getAdminSession.mockResolvedValue(null);
+    getSeichiMapAdminSession.mockResolvedValue(null);
     expect((await POST(request({ action: "preview" }))).status).toBe(403);
     expect(preview).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();

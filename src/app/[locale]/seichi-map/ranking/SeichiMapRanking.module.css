@@ -1,0 +1,118 @@
+/* 順位の列。数字もメダルも同じ幅に置き、名前の頭がそろうようにする */
+.rankSlot {
+  display: flex;
+  flex: 0 0 auto;
+  width: 2rem;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 1〜3位のリングは少し大きいので、同じ幅の枠に入れて名前の頭をそろえる */
+.ringSlot {
+  display: flex;
+  flex: 0 0 auto;
+  width: 44px;
+  justify-content: center;
+}
+
+.rankNumber {
+  font-variant-numeric: tabular-nums;
+}
+
+.count {
+  flex: 0 0 auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ログイン中の自分の行。枠は付けず、うすい背景だけで示す */
+.selfRow {
+  margin-inline: calc(var(--mantine-spacing-xs) * -1);
+  padding-inline: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-md);
+  background: light-dark(
+    var(--mantine-color-pink-0),
+    color-mix(in srgb, var(--mantine-color-pink-9) 30%, transparent)
+  );
+}
+
+/* 自分の行が画面の外にあるときだけ出る、順位への案内。一覧の末尾で、画面の下に張り付く */
+.selfJump {
+  position: sticky;
+  bottom: var(--mantine-spacing-md);
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  padding-block: var(--mantine-spacing-xs);
+  pointer-events: none;
+}
+
+.selfJump > * {
+  pointer-events: auto;
+  box-shadow: var(--mantine-shadow-md);
+}
+
+/* 押すと聖地マップ（その地点・その人の共有マップ）を開く行。枠は付けず、マウスを乗せたときだけうすい背景を出す */
+.linkRow,
+.plainRow {
+  margin-inline: calc(var(--mantine-spacing-xs) * -1);
+  padding-inline: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+.linkRow:hover,
+.linkRow:focus-visible {
+  background: light-dark(
+    var(--mantine-color-gray-0),
+    var(--mantine-color-dark-6)
+  );
+}
+
+/* 行の右端の矢印。押せない行も同じ幅を空けて、件数の位置をそろえる */
+.chevronSlot {
+  display: flex;
+  flex: 0 0 16px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* 獲得数のランキングで、名前の下に並べるレア度ごとの数 */
+.rarityCounts {
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.rarityCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 一覧は長い行を読みやすい幅に収める */
+.content {
+  max-width: 760px;
+}
+
+/* タブは折り返さず、はみ出した分は横にスクロールする */
+.tabList {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tabList::-webkit-scrollbar {
+  display: none;
+}
+
+.tabList > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

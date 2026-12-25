@@ -7,6 +7,7 @@ import {
   validateSeichiMapShareId,
 } from "@/app/lib/seichiMapShareSheet";
 import { metadata } from "../layout";
+import { normalizeSeichiMapBadgeId } from "./badgeTarget";
 import SeichiMapCompleteClient from "./client";
 
 export const dynamic = "force-dynamic";
@@ -125,6 +126,9 @@ export default async function SeichiMapCompletePage({
         getFirstSearchParam(resolvedSearchParams, "location"),
       )}
       initialShareId={getFirstSearchParam(resolvedSearchParams, "share")}
+      initialBadgeId={normalizeSeichiMapBadgeId(
+        getFirstSearchParam(resolvedSearchParams, "badge"),
+      )}
       isSignedIn={Boolean(session?.user?.id)}
     />
   );

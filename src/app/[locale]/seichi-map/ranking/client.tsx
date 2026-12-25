@@ -2,24 +2,46 @@
 
 import {
   Alert,
-  Anchor,
-  Badge,
+  Box,
   Button,
   Group,
   Loader,
-  Paper,
-  SimpleGrid,
   Stack,
+  Tabs,
   Text,
   Title,
 } from "@mantine/core";
 import { Link } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState } from "react";
-import { FiMapPin, FiUsers } from "react-icons/fi";
-import { SiGooglemaps } from "react-icons/si";
+import { useLocale, useTranslations } from "next-intl";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { IconType } from "react-icons";
+import {
+  FiArrowLeft,
+  FiAward,
+  FiMap,
+  FiMapPin,
+  FiStar,
+  FiTrendingUp,
+  FiUsers,
+} from "react-icons/fi";
+import historyHelper from "../../../lib/history";
 import { pageClasses } from "../../../theme";
-import { addCompetitionRanks } from "./ranking";
+import type {
+  SeichiMapBadgeRankingPlayer,
+  SeichiMapBadgeRankingsResponse,
+  SeichiMapRankingBadge,
+} from "../../../types/seichiMapAchievements";
+import {
+  formatSeichiMapAchievementTier,
+  formatSeichiMapHolderRate,
+  pickSeichiMapLocalizedText,
+} from "../achievementText";
+import {
+  LocationRanking,
+  PlayerRanking,
+  RareBadgeRanking,
+} from "./SeichiMapRankingLists";
+import classes from "./SeichiMapRanking.module.css";
 
 type RankingResponse = {
   locations: {
@@ -27,23 +49,93 @@ type RankingResponse = {
     name: string;
     administrativeArea: string | null;
     seichiMapUrl: string;
-    googleMapUrl: string;
     uniqueVisitorCount: number;
   }[];
-  visitors: { nickname: string | null; visitCount: number }[];
+  visitors: {
+    nickname: string | null;
+    visitCount: number;
+    achievement?: SeichiMapRankingBadge | null;
+    isSelf?: boolean;
+    sharedMapUrl?: string | null;
+  }[];
 };
 
 type VisitedResponse = {
   items?: { locationId?: string | null }[];
 };
 
+export const SEICHI_MAP_RANKING_TABS = [
+  "visits",
+  "level",
+  "badges",
+  "prefectures",
+  "locations",
+  "rare",
+] as const;
+
+export type SeichiMapRankingTab = (typeof SEICHI_MAP_RANKING_TABS)[number];
+
+const DEFAULT_TAB: SeichiMapRankingTab = "visits";
+/** バッジの集計から作るタブ。同期前は出さない */
+const BADGE_TABS = new Set<SeichiMapRankingTab>([
+  "level",
+  "badges",
+  "prefectures",
+  "rare",
+]);
+
+const TAB_ICONS: Record<SeichiMapRankingTab, IconType> = {
+  visits: FiUsers,
+  level: FiTrendingUp,
+  badges: FiAward,
+  prefectures: FiMap,
+  locations: FiMapPin,
+  rare: FiStar,
+};
+
+/** URL の ?tab= から開くタブを決める。知らない値は既定のタブにする */
+export const resolveSeichiMapRankingTab = (
+  value: string | null,
+): SeichiMapRankingTab =>
+  (SEICHI_MAP_RANKING_TABS as readonly string[]).includes(value ?? "")
+    ? (value as SeichiMapRankingTab)
+    : DEFAULT_TAB;
+
+const readTabFromUrl = () =>
+  resolveSeichiMapRankingTab(
+    new URL(window.location.href).searchParams.get("tab"),
+  );
+
 export default function SeichiMapRankingClient() {
   const t = useTranslations("SeichiMapRanking");
+  const tAchievements = useTranslations("SeichiMapAchievements");
+  const locale = useLocale();
   const [data, setData] = useState<RankingResponse | null>(null);
+  const [error, setError] = useState(false);
+  const [badgeData, setBadgeData] =
+    useState<SeichiMapBadgeRankingsResponse | null>(null);
+  const [badgeError, setBadgeError] = useState(false);
   const [visitedLocationIds, setVisitedLocationIds] = useState<Set<string>>(
     () => new Set(),
   );
-  const [error, setError] = useState(false);
+  const [tab, setTab] = useState<SeichiMapRankingTab>(DEFAULT_TAB);
+
+  // 選んだタブを URL に残し、戻る・進むや共有したリンクでも同じタブを開く
+  useEffect(() => {
+    setTab(readTabFromUrl());
+    const handlePopState = () => setTab(readTabFromUrl());
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const changeTab = (value: string | null) => {
+    const next = resolveSeichiMapRankingTab(value);
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === DEFAULT_TAB) url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next);
+    historyHelper.replaceUrlIfDifferent(url.href);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +150,19 @@ export default function SeichiMapRankingClient() {
       })
       .catch(() => {
         if (!cancelled) setError(true);
+      });
+
+    // バッジの集計は DB だけで済むので、KML を読む上のランキングを待たずに出す
+    void fetch("/api/seichi-map/ranking/badges", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Failed to load badge rankings");
+        return (await response.json()) as SeichiMapBadgeRankingsResponse;
+      })
+      .then((payload) => {
+        if (!cancelled) setBadgeData(payload);
+      })
+      .catch(() => {
+        if (!cancelled) setBadgeError(true);
       });
 
     void fetch("/api/seichi-map/visited", { cache: "no-store" })
@@ -82,188 +187,235 @@ export default function SeichiMapRankingClient() {
     };
   }, []);
 
+  // 同期前と分かったときだけバッジのタブを消す。読み込み中や失敗のときは残す
+  const badgeTabsAvailable = badgeData?.ready !== false;
+  const tabs = SEICHI_MAP_RANKING_TABS.filter(
+    (value) => badgeTabsAvailable || !BADGE_TABS.has(value),
+  );
+  const activeTab = tabs.includes(tab) ? tab : DEFAULT_TAB;
+
+  // スマホでは選んだタブが横にはみ出すことがあるので、見える位置までタブの列を送る
+  const tabListRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const list = tabListRef.current;
+    const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !selected) return;
+    const left =
+      selected.getBoundingClientRect().left -
+      list.getBoundingClientRect().left +
+      list.scrollLeft;
+    const right = left + selected.offsetWidth;
+    if (left < list.scrollLeft) {
+      list.scrollLeft = left;
+    } else if (right > list.scrollLeft + list.clientWidth) {
+      list.scrollLeft = right - list.clientWidth;
+    }
+  }, [activeTab, tabs.length]);
+
+  const loading = (
+    <Stack align="center" py="xl">
+      <Loader color="pink" />
+      <Text c="dimmed">{t("loading")}</Text>
+    </Stack>
+  );
+  const errorAlert = <Alert color="red">{t("error")}</Alert>;
+
+  const formatSelfRank = (rank: number) => t("visitors.selfRank", { rank });
+  const nicknameNotice = (
+    <Text size="xs" c="dimmed">
+      {t("visitors.nicknameNotice")}
+    </Text>
+  );
+
+  const toPlayerRows = (
+    players: SeichiMapBadgeRankingPlayer[],
+    withRarityCounts = false,
+  ) =>
+    players.map((player) => ({
+      name: player.nickname ?? t("anonymousVisitor"),
+      count: player.value,
+      badge: player.achievement,
+      rarityCounts: withRarityCounts ? player.rarityCounts : null,
+      isSelf: player.isSelf,
+      sharedMapUrl: player.sharedMapUrl,
+    }));
+
+  const renderVisits = () => {
+    if (error) return errorAlert;
+    if (!data) return loading;
+    return (
+      <Stack gap="xs">
+        <PlayerRanking
+          rows={data.visitors.map((item) => ({
+            name: item.nickname ?? t("anonymousVisitor"),
+            count: item.visitCount,
+            badge: item.achievement ?? null,
+            isSelf: item.isSelf === true,
+            sharedMapUrl: item.sharedMapUrl ?? null,
+          }))}
+          unit={t("visitors.unit")}
+          empty={t("visitors.empty")}
+          showMoreLabel={t("showMore")}
+          formatSelfRank={formatSelfRank}
+        />
+        {nicknameNotice}
+      </Stack>
+    );
+  };
+
+  const renderLocations = () => {
+    if (error) return errorAlert;
+    if (!data) return loading;
+    return (
+      <LocationRanking
+        rows={data.locations.map((item) => ({
+          name: item.name,
+          count: item.uniqueVisitorCount,
+          isVisited: visitedLocationIds.has(item.id),
+          administrativeArea: item.administrativeArea,
+          seichiMapUrl: item.seichiMapUrl,
+        }))}
+        unit={t("locations.unit")}
+        empty={t("locations.empty")}
+        visitedLabel={t("locations.visited")}
+        attribution={t("locations.attribution")}
+        showMoreLabel={t("showMore")}
+      />
+    );
+  };
+
+  const renderBadgePlayers = (key: "level" | "badges" | "prefectures") => {
+    if (badgeError) return errorAlert;
+    if (!badgeData) return loading;
+    return (
+      <Stack gap="xs">
+        <PlayerRanking
+          rows={toPlayerRows(badgeData[key], key === "badges")}
+          unit={t(`${key}.unit`)}
+          empty={t(`${key}.empty`)}
+          showMoreLabel={t("showMore")}
+          formatSelfRank={formatSelfRank}
+        />
+        {nicknameNotice}
+      </Stack>
+    );
+  };
+
+  const renderRare = () => {
+    if (badgeError) return errorAlert;
+    if (!badgeData) return loading;
+    return (
+      <RareBadgeRanking
+        rows={badgeData.rare.map((item) => ({
+          name: pickSeichiMapLocalizedText(item.name, locale),
+          tierLabel: formatSeichiMapAchievementTier(
+            tAchievements,
+            item,
+            item.metric,
+          ),
+          rarity: item.rarity,
+          count: item.holderCount,
+          holderRateLabel:
+            item.holderRate !== null
+              ? formatSeichiMapHolderRate(item.holderRate)
+              : null,
+          isEarned: item.isEarned,
+          seichiMapUrl: item.seichiMapUrl,
+        }))}
+        unit={t("rare.unit")}
+        empty={t("rare.empty")}
+        earnedLabel={t("rare.earned")}
+        showMoreLabel={t("showMore")}
+      />
+    );
+  };
+
+  const renderPanel = (value: SeichiMapRankingTab): ReactNode => {
+    switch (value) {
+      case "visits":
+        return renderVisits();
+      case "locations":
+        return renderLocations();
+      case "rare":
+        return renderRare();
+      default:
+        return renderBadgePlayers(value);
+    }
+  };
+
   return (
     <>
-      <Stack gap="xs" mb="xl">
-        <h1 className={pageClasses.heading}>{t("title")}</h1>
-        <p className={pageClasses.description}>{t("description")}</p>
-      </Stack>
-
-      {error ? (
-        <Alert color="red">{t("error")}</Alert>
-      ) : !data ? (
-        <Stack align="center" py="xl">
-          <Loader />
-          <Text c="dimmed">{t("loading")}</Text>
+      {/* スマホではパンくずを出さないので、見出しの上に戻る導線を置く */}
+      <Button
+        component={Link}
+        href="/seichi-map"
+        hiddenFrom="sm"
+        variant="subtle"
+        color="pink"
+        size="compact-sm"
+        ml={-6}
+        mb={4}
+        leftSection={<FiArrowLeft size={14} />}
+      >
+        {t("backToMap")}
+      </Button>
+      <Group justify="space-between" align="flex-start" wrap="nowrap" mb="md">
+        <Stack gap="xs" style={{ minWidth: 0 }}>
+          <h1 className={pageClasses.heading}>{t("title")}</h1>
+          <p className={`${pageClasses.description} hidden sm:block`}>
+            {t("description")}
+          </p>
         </Stack>
-      ) : (
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-          <RankingPanel
-            icon={<FiMapPin size={20} />}
-            title={t("locations.title")}
-            unit={t("locations.unit")}
-            empty={t("locations.empty")}
-            rows={data.locations.map((item) => ({
-              name: item.name,
-              count: item.uniqueVisitorCount,
-              isVisited: visitedLocationIds.has(item.id),
-              administrativeArea: item.administrativeArea,
-              seichiMapUrl: item.seichiMapUrl,
-              googleMapUrl: item.googleMapUrl,
-            }))}
-            visitedLabel={t("locations.visited")}
-            seichiMapButtonLabel={t("locations.openSeichiMap")}
-            googleMapButtonLabel={t("locations.openGoogleMap")}
-            attribution={t("locations.attribution")}
-          />
-          <RankingPanel
-            icon={<FiUsers size={20} />}
-            title={t("visitors.title")}
-            description={t("visitors.nicknameNotice")}
-            unit={t("visitors.unit")}
-            empty={t("visitors.empty")}
-            rows={data.visitors.map((item) => ({
-              name: item.nickname ?? t("anonymousVisitor"),
-              count: item.visitCount,
-            }))}
-          />
-        </SimpleGrid>
-      )}
-    </>
-  );
-}
+        <Button
+          component={Link}
+          href="/seichi-map"
+          visibleFrom="sm"
+          variant="light"
+          color="pink"
+          leftSection={<FiArrowLeft size={16} />}
+          className="shrink-0"
+        >
+          {t("backToMap")}
+        </Button>
+      </Group>
 
-function RankingPanel({
-  icon,
-  title,
-  description,
-  unit,
-  empty,
-  rows,
-  seichiMapButtonLabel,
-  googleMapButtonLabel,
-  visitedLabel,
-  attribution,
-}: {
-  icon: ReactNode;
-  title: string;
-  description?: string;
-  unit: string;
-  empty: string;
-  rows: {
-    name: string;
-    count: number;
-    isVisited?: boolean;
-    administrativeArea?: string | null;
-    seichiMapUrl?: string;
-    googleMapUrl?: string;
-  }[];
-  seichiMapButtonLabel?: string;
-  googleMapButtonLabel?: string;
-  visitedLabel?: string;
-  attribution?: string;
-}) {
-  return (
-    <Paper withBorder radius="md" p="md">
-      <Stack gap="sm">
-        <Title order={2} size="h3" className="flex items-center gap-2">
-          {icon}
-          {title}
-        </Title>
-        {description ? (
-          <Text size="xs" c="dimmed" mt={-4}>
-            {description}
-          </Text>
-        ) : null}
-        {rows.length === 0 ? (
-          <Text c="dimmed" size="sm">
-            {empty}
-          </Text>
-        ) : (
-          <Stack gap={0}>
-            {addCompetitionRanks(rows).map((row, index) => (
-              <div
-                className="flex items-center gap-3 border-b border-gray-2 py-2 last:border-b-0 dark:border-dark-4"
-                key={`${row.rank}-${row.name}-${index}`}
-              >
-                <Text fw={700} c={row.rank <= 3 ? "pink" : "dimmed"} w={28}>
-                  {row.rank}
-                </Text>
-                <Stack gap={2} className="min-w-0 flex-1">
-                  <Group gap={6} wrap="nowrap" className="min-w-0">
-                    <Text fw={600} lineClamp={1} className="min-w-0 flex-1">
-                      {row.name}
-                    </Text>
-                    {row.isVisited && visitedLabel ? (
-                      <Badge
-                        color="green"
-                        variant="light"
-                        size="sm"
-                        className="shrink-0"
-                      >
-                        {visitedLabel}
-                      </Badge>
-                    ) : null}
-                  </Group>
-                  {row.administrativeArea ||
-                  row.seichiMapUrl ||
-                  row.googleMapUrl ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {row.administrativeArea ? (
-                        <Text size="xs" c="dimmed">
-                          {row.administrativeArea}
-                        </Text>
-                      ) : null}
-                      {row.seichiMapUrl && seichiMapButtonLabel ? (
-                        <Button
-                          component={Link}
-                          href={row.seichiMapUrl}
-                          leftSection={<FiMapPin size={12} />}
-                          variant="light"
-                          color="gray"
-                          size="compact-xs"
-                          c="dimmed"
-                        >
-                          {seichiMapButtonLabel}
-                        </Button>
-                      ) : null}
-                      {row.googleMapUrl && googleMapButtonLabel ? (
-                        <Button
-                          component="a"
-                          href={row.googleMapUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          leftSection={<SiGooglemaps size={12} />}
-                          variant="light"
-                          color="gray"
-                          size="compact-xs"
-                          c="dimmed"
-                        >
-                          {googleMapButtonLabel}
-                        </Button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </Stack>
-                <Text size="sm" c="dimmed">
-                  {row.count.toLocaleString()} {unit}
-                </Text>
-              </div>
-            ))}
-          </Stack>
-        )}
-        {attribution ? (
-          <Anchor
-            href="https://maps.gsi.go.jp/help/termsofuse.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            size="xs"
-            c="dimmed"
+      <Box className={classes.content}>
+        <Tabs
+          value={activeTab}
+          onChange={changeTab}
+          color="pink"
+          keepMounted={false}
+        >
+          <Tabs.List
+            ref={tabListRef}
+            aria-label={t("title")}
+            className={classes.tabList}
           >
-            {attribution}
-          </Anchor>
-        ) : null}
-      </Stack>
-    </Paper>
+            {tabs.map((value) => {
+              const Icon = TAB_ICONS[value];
+              return (
+                <Tabs.Tab
+                  key={value}
+                  value={value}
+                  leftSection={<Icon size={14} aria-hidden="true" />}
+                >
+                  {t(`tabs.${value}`)}
+                </Tabs.Tab>
+              );
+            })}
+          </Tabs.List>
+          {tabs.map((value) => (
+            <Tabs.Panel key={value} value={value} pt="md">
+              <Stack gap="sm">
+                <Title order={2} size="h4">
+                  {t(`${value === "visits" ? "visitors" : value}.title`)}
+                </Title>
+                {renderPanel(value)}
+              </Stack>
+            </Tabs.Panel>
+          ))}
+        </Tabs>
+      </Box>
+    </>
   );
 }
