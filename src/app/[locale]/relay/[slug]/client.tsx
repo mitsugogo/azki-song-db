@@ -57,7 +57,7 @@ const noop = () => {};
 
 // スマホでは囲み枠をやめて小さな文字だけにし、見出しまでの余白を詰める
 const mobileBreadcrumbClass =
-  "mb-1 flex min-w-0 gap-x-0 overflow-x-auto whitespace-nowrap text-xs lg:mb-5 lg:rounded-md lg:bg-light-gray-100 lg:px-5 lg:py-3 lg:dark:bg-gray-800";
+  "mb-1 flex min-w-0 items-center gap-x-0 overflow-x-auto overflow-y-hidden whitespace-nowrap text-xs lg:mb-5 lg:rounded-md lg:bg-light-gray-100 lg:px-5 lg:py-3 lg:dark:bg-gray-800";
 const crumbLinkClass =
   "flex items-center font-medium text-gray-500 dark:text-gray-200 lg:text-sm";
 const crumbSeparatorClass =
