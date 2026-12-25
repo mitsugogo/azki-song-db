@@ -8,8 +8,12 @@ import YouTube, { YouTubeEvent } from "react-youtube";
 import type { Options } from "youtube-player/dist/types";
 import { Link } from "@/i18n/navigation";
 import { breadcrumbClasses, pageClasses } from "@/app/theme";
+import PlayerControlsBar from "@/app/components/PlayerControlsBar";
+import NowPlayingSongInfo from "@/app/components/NowPlayingSongInfo";
+import useControlBar from "@/app/hook/useControlBar";
 import { useOptionalGlobalPlayer } from "@/app/hook/useGlobalPlayer";
 import useYoutubeVideoInfo from "@/app/hook/useYoutubeVideoInfo";
+import type { Song } from "@/app/types/song";
 import type { RelayEvent, RelaySlot } from "@/app/types/relay";
 import {
   findCurrentEntryIndex,
@@ -22,15 +26,25 @@ import {
   resolveSlotEndSeconds,
   toRelayVideoTiming,
 } from "@/app/lib/relays/relayPlayback";
+import { buildRelaySlotSongs } from "@/app/lib/relays/relaySongs";
 
 type YouTubeTarget = {
   loadVideoById: (args: { videoId: string; startSeconds?: number }) => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   getCurrentTime: () => number;
+  getDuration: () => number;
+  getVolume: () => number;
+  setVolume: (volume: number) => void;
+  isMuted: () => boolean;
+  mute: () => void;
+  unMute: () => void;
   playVideo: () => void;
+  pauseVideo: () => void;
 };
 
 const YT_ENDED = 0;
+const YT_PLAYING = 1;
+const YT_PAUSED = 2;
 
 function formatClock(iso: string, locale: string) {
   return new Intl.DateTimeFormat(locale, {
@@ -39,6 +53,8 @@ function formatClock(iso: string, locale: string) {
     timeZone: "Asia/Tokyo",
   }).format(new Date(iso));
 }
+
+const noop = () => {};
 
 export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
   const t = useTranslations("Relay");
@@ -51,6 +67,12 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
   );
   const [slotIndex, setSlotIndex] = useState(firstPlayable);
   const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(100);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isReady, setIsReady] = useState(false);
+  const [hideFutureSongs, setHideFutureSongs] = useState(false);
   const [skipped, setSkipped] = useState<RelaySlot[]>([]);
   const [finished, setFinished] = useState(false);
   const [initialVideo] = useState(() => {
@@ -92,23 +114,62 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
   const endSecondsRef = useRef(endSeconds);
   endSecondsRef.current = endSeconds;
 
+  const videoTitle = currentInfo?.snippet?.title ?? null;
+  const slotSongs = useMemo(
+    () => (slot ? buildRelaySlotSongs(slot, { videoTitle, endSeconds }) : []),
+    [slot, videoTitle, endSeconds],
+  );
+  const nextSlotFirstSong = useMemo(
+    () => (nextSlot ? (buildRelaySlotSongs(nextSlot)[0] ?? null) : null),
+    [nextSlot],
+  );
+
+  const currentEntryIndex = slot
+    ? findCurrentEntryIndex(slot.entries, currentTime)
+    : -1;
+  const currentSong: Song | null =
+    slotSongs[Math.max(currentEntryIndex, 0)] ?? null;
+  const nextSong: Song | null =
+    slotSongs[currentEntryIndex + 1] ?? nextSlotFirstSong;
+
   const goToSlot = useCallback(
     (index: number, options: { seconds?: number; auto?: boolean } = {}) => {
       const target = slots[index];
       if (!isPlayableSlot(target)) return;
+      const seconds = options.seconds ?? getSlotStartSeconds(target);
       setSkipped(
         options.auto ? getSkippedSlots(slots, slotIndexRef.current, index) : [],
       );
       setFinished(false);
       setSlotIndex(index);
       slotIndexRef.current = index;
-      setCurrentTime(options.seconds ?? getSlotStartSeconds(target));
+      setCurrentTime(seconds);
       playerRef.current?.loadVideoById({
         videoId: target.videoId,
-        startSeconds: options.seconds ?? getSlotStartSeconds(target),
+        startSeconds: seconds,
       });
     },
     [slots],
+  );
+
+  const seekTo = useCallback((seconds: number) => {
+    playerRef.current?.seekTo(seconds, true);
+    setCurrentTime(seconds);
+  }, []);
+
+  const changeCurrentSong = useCallback(
+    (song: Song | null, videoId?: string, startTime?: number) => {
+      if (!song) return;
+      const targetVideoId = videoId ?? song.video_id;
+      const seconds = startTime ?? Number(song.start);
+      if (targetVideoId === slots[slotIndexRef.current]?.videoId) {
+        seekTo(seconds);
+        return;
+      }
+      const index = slots.findIndex((item) => item.videoId === targetVideoId);
+      if (index >= 0) goToSlot(index, { seconds, auto: true });
+    },
+    [slots, goToSlot, seekTo],
   );
 
   const advance = useCallback(() => {
@@ -130,24 +191,60 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
       const player = playerRef.current;
       if (!player || typeof player.getCurrentTime !== "function") return;
       const time = player.getCurrentTime();
-      if (!Number.isFinite(time)) return;
-      setCurrentTime(time);
+      if (Number.isFinite(time)) setCurrentTime(time);
+      const length = player.getDuration?.();
+      if (Number.isFinite(length)) setDuration(length);
+      const level = player.getVolume?.();
+      if (Number.isFinite(level)) setVolume(level);
+      setIsMuted(Boolean(player.isMuted?.()));
       const end = endSecondsRef.current;
-      if (end !== null && time >= end) advance();
+      if (end !== null && Number.isFinite(time) && time >= end) advance();
     }, 500);
     return () => window.clearInterval(timer);
   }, [advance]);
 
   const handleReady = useCallback((e: YouTubeEvent) => {
     playerRef.current = e.target as unknown as YouTubeTarget;
+    setIsReady(true);
   }, []);
 
   const handleStateChange = useCallback(
     (e: YouTubeEvent<number>) => {
-      if (e.data === YT_ENDED) advance();
+      if (e.data === YT_PLAYING) setIsPlaying(true);
+      if (e.data === YT_PAUSED) setIsPlaying(false);
+      if (e.data === YT_ENDED) {
+        setIsPlaying(false);
+        advance();
+      }
     },
     [advance],
   );
+
+  const playerControls = useMemo(
+    () => ({
+      isReady,
+      play: () => playerRef.current?.playVideo(),
+      pause: () => playerRef.current?.pauseVideo(),
+      seekTo,
+      setVolume: (value: number) => playerRef.current?.setVolume(value),
+      mute: () => playerRef.current?.mute(),
+      unMute: () => playerRef.current?.unMute(),
+      currentTime,
+      volume,
+      duration,
+      isMuted,
+    }),
+    [isReady, seekTo, currentTime, volume, duration, isMuted],
+  );
+
+  const controlBar = useControlBar({
+    allSongs: slotSongs,
+    currentSong,
+    nextSong,
+    isPlaying,
+    playerControls,
+    changeCurrentSong,
+  });
 
   const playerOptions: Options = useMemo(
     () =>
@@ -174,10 +271,6 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
       ),
     [slots],
   );
-  const currentEntryIndex = slot
-    ? findCurrentEntryIndex(slot.entries, currentTime)
-    : -1;
-  const currentEntry = slot?.entries[currentEntryIndex];
   const previousIndex = findPreviousPlayableIndex(slots, slotIndex);
 
   return (
@@ -189,7 +282,9 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
         <Link href="/" className={breadcrumbClasses.link}>
           HOME
         </Link>
-        <span className={breadcrumbClasses.link}>{t("breadcrumb")}</span>
+        <Link href="/relay" className={breadcrumbClasses.link}>
+          {t("breadcrumb")}
+        </Link>
         <Link href={`/relay/${event.slug}`} className={breadcrumbClasses.link}>
           {event.title}
         </Link>
@@ -202,11 +297,11 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
         <div className="min-w-0">
-          <div className="aspect-video overflow-hidden rounded-xl bg-black">
+          <div className="relative aspect-video w-full overflow-hidden rounded-t-lg bg-black">
             {initialVideo ? (
               <YouTube
                 videoId={initialVideo.videoId}
-                className="h-full w-full"
+                className="absolute inset-0 h-full w-full"
                 iframeClassName="h-full w-full"
                 opts={playerOptions}
                 onReady={handleReady}
@@ -215,19 +310,62 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
             ) : null}
           </div>
 
+          {controlBar.canUsePlayerControls ? (
+            <PlayerControlsBar
+              songsInVideo={controlBar.songsInVideo}
+              allSongsHaveEnd={controlBar.allSongsHaveEnd}
+              songCumulativeMap={controlBar.songCumulativeMap}
+              totalSongsDuration={controlBar.totalSongsDuration}
+              videoDuration={controlBar.videoDuration}
+              videoStartTime={controlBar.videoStartTime}
+              displayDuration={controlBar.displayDuration}
+              tempSeekValue={controlBar.tempSeekValue}
+              handleSeekChange={controlBar.handleSeekChange}
+              onSeekStart={controlBar.handleSeekStart}
+              onSeekEnd={controlBar.handleSeekEnd}
+              hoveredChapter={controlBar.hoveredChapter}
+              setHoveredChapter={controlBar.setHoveredChapter}
+              isPlaying={isPlaying}
+              onTogglePlay={controlBar.handleTogglePlay}
+              disabled={!isReady}
+              isMuted={controlBar.isMuted}
+              onNext={nextSong ? controlBar.handleNext : undefined}
+              nextDisabled={!nextSong}
+              formattedCurrentTime={controlBar.formattedCurrentTime}
+              formattedDuration={controlBar.formattedDuration}
+              displaySongTitle={controlBar.displaySongTitle}
+              displaySongArtist={controlBar.displaySongArtist}
+              onOpenShareModal={noop}
+              volumeValue={controlBar.volumeValue}
+              tempVolumeValue={
+                controlBar.isMuted ? 0 : controlBar.tempVolumeValue
+              }
+              onVolumeIconClick={controlBar.handleVolumeIconClick}
+              isTouchDevice={controlBar.isTouchDevice}
+              showVolumeSlider={controlBar.showVolumeSlider}
+              onVolumeChange={(e) =>
+                controlBar.handleVolumeChange(
+                  e as import("react").ChangeEvent<HTMLInputElement>,
+                )
+              }
+              currentSong={currentSong}
+              hideFutureSongs={hideFutureSongs}
+              setHideFutureSongs={setHideFutureSongs}
+              isTheaterMode={false}
+              onToggleTheaterMode={noop}
+              showTheaterToggle={false}
+              showSongActions={false}
+            />
+          ) : null}
+
           {slot ? (
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <div className="min-w-0 grow">
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  #{slot.order} {formatClock(slot.scheduledAt, locale)}
-                </p>
-                <p className="truncate text-lg font-bold text-gray-900 dark:text-gray-100">
+            <div className="mt-3 flex flex-wrap items-center gap-3 px-2 lg:px-0">
+              <p className="min-w-0 grow truncate text-sm text-gray-600 dark:text-gray-300">
+                #{slot.order} {formatClock(slot.scheduledAt, locale)}{" "}
+                <span className="font-bold text-gray-900 dark:text-gray-100">
                   {slot.member}
-                </p>
-                <p className="truncate text-sm text-gray-600 dark:text-gray-300">
-                  {currentEntry?.title ?? "\u00a0"}
-                </p>
-              </div>
+                </span>
+              </p>
               <Badge
                 variant="light"
                 color={endSeconds === null ? "gray" : "pink"}
@@ -238,6 +376,7 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
               </Badge>
               <Button.Group>
                 <Button
+                  size="xs"
                   variant="default"
                   disabled={previousIndex < 0}
                   onClick={() => goToSlot(previousIndex)}
@@ -245,6 +384,7 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
                   {t("previous")}
                 </Button>
                 <Button
+                  size="xs"
                   variant="default"
                   disabled={nextIndex < 0}
                   onClick={() => goToSlot(nextIndex, { auto: true })}
@@ -283,6 +423,22 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
               </div>
             </Alert>
           ) : null}
+
+          <NowPlayingSongInfo
+            currentSong={currentSong}
+            allSongs={slotSongs}
+            searchTerm=""
+            isPlaying={isPlaying}
+            hideFutureSongs={hideFutureSongs}
+            setHideFutureSongs={setHideFutureSongs}
+            setSearchTerm={noop}
+            setOpenShereModal={noop}
+            changeCurrentSong={changeCurrentSong}
+            videoTitle={videoTitle}
+            videoInfo={currentInfo}
+            showSongDetail={false}
+            showAdminTools={false}
+          />
         </div>
 
         <ol
@@ -331,10 +487,7 @@ export default function RelayPlayerClient({ event }: { event: RelayEvent }) {
                       <li key={`${entry.time}-${entry.title}`}>
                         <button
                           type="button"
-                          onClick={() => {
-                            playerRef.current?.seekTo(entry.time, true);
-                            setCurrentTime(entry.time);
-                          }}
+                          onClick={() => seekTo(entry.time)}
                           className={`flex w-full gap-3 px-3 py-1 pl-6 text-left text-xs ${
                             entryIndex === currentEntryIndex
                               ? "font-bold text-primary dark:text-pink-200"

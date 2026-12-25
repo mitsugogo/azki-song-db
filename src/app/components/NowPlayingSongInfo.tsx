@@ -591,6 +591,10 @@ interface NowPlayingSongInfoProps {
   videoTitle?: string | null;
   videoData?: YouTubeVideoData | null;
   videoInfo?: YouTubeApiVideoResult | null;
+  /** 曲の詳細（作詞・作曲など）を出すか */
+  showSongDetail?: boolean;
+  /** 管理者向けの編集ツールを出すか */
+  showAdminTools?: boolean;
 }
 
 /**
@@ -608,6 +612,8 @@ const NowPlayingSongInfo = ({
   videoTitle,
   videoData,
   videoInfo,
+  showSongDetail = true,
+  showAdminTools = true,
 }: NowPlayingSongInfoProps) => {
   const locale = useLocale();
   const t = useTranslations("Watch.nowPlayingSongInfo");
@@ -1087,23 +1093,27 @@ const NowPlayingSongInfo = ({
               </div>
             )}
 
-            <div>
-              <NowPlayingSongInfoDetail
+            {showSongDetail && (
+              <div>
+                <NowPlayingSongInfoDetail
+                  currentSong={currentSong}
+                  currentSongPlayCount={currentSongPlayCount}
+                  allSongs={allSongs}
+                  searchTerm={searchTerm}
+                  isPlaying={isPlaying}
+                  hideFutureSongs={hideFutureSongs}
+                  setSearchTerm={setSearchTerm}
+                  changeCurrentSong={changeCurrentSong}
+                />
+              </div>
+            )}
+            {showAdminTools && (
+              <AdminTools
                 currentSong={currentSong}
-                currentSongPlayCount={currentSongPlayCount}
-                allSongs={allSongs}
-                searchTerm={searchTerm}
-                isPlaying={isPlaying}
-                hideFutureSongs={hideFutureSongs}
-                setSearchTerm={setSearchTerm}
-                changeCurrentSong={changeCurrentSong}
+                videoInfo={videoInfo}
+                onSongUpdated={changeCurrentSong}
               />
-            </div>
-            <AdminTools
-              currentSong={currentSong}
-              videoInfo={videoInfo}
-              onSongUpdated={changeCurrentSong}
-            />
+            )}
           </div>
         )}
       </div>

@@ -79,6 +79,10 @@ export default function DrawerMenu({
       ],
     },
     {
+      category: t("categoryHololive"),
+      items: [{ name: t("relay"), href: "/relay" }],
+    },
+    {
       category: t("categoryArchive"),
       items: [
         { name: t("archives"), href: "/stream-archives" },

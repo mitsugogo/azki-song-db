@@ -221,7 +221,9 @@
     "whereMyRobocosanBegan": "Where did your Roboco-san journey begin?",
     "categoryArchive": "storage",
     "repertoire": "Songs AZKi Has Sung",
-    "aboutAzki": "Who is AZKi?"
+    "aboutAzki": "Who is AZKi?",
+    "categoryHololive": "hololive",
+    "relay": "Relay streams"
   },
   "SearchInput": {
     "search": "Search",
@@ -674,6 +676,10 @@
     "relay": {
       "title": "Relay streams",
       "description": "Play every slot of {hashtag} back to back, in relay order."
+    },
+    "relayIndex": {
+      "title": "Relay streams",
+      "description": "Play hololive relay singing streams back to back, in relay order."
     }
   },
   "MembersOnlyAccess": {
@@ -2675,6 +2681,8 @@
     "handoffAt": "Next slot at {time}",
     "handoffAtEnd": "Next slot after the archive ends",
     "finished": "You reached the end of the relay",
-    "restart": "Play again"
+    "restart": "Play again",
+    "indexDescription": "Play hololive relay singing streams back to back, in relay order.",
+    "eventSummary": "{date} · {slots} slots · {songs} songs"
   }
 }
