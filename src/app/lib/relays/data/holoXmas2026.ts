@@ -2,7 +2,7 @@ import type { RelayEvent } from "@/app/types/relay";
 
 /**
  * 2026年12月24日の #ホロクリスマス歌枠リレー。
- * 試作用の固定データ。時刻表はファン有志の時刻表、セトリは HoloIndex（有志編集）から集めたもの。
+ * 試作用の固定データ。時刻表はファン有志の時刻表、セトリは HoloIndex（有志編集）から集め、一部の枠は YouTube のタイムスタンプコメントで時刻を補正したもの。
  */
 export const holoXmasRelay2026: RelayEvent = {
   slug: "holo-xmas-2026",
@@ -18,12 +18,7 @@ export const holoXmasRelay2026: RelayEvent = {
       archive: "available",
       entries: [
         {
-          time: 42,
-          title: "あいさつ",
-          kind: "talk",
-        },
-        {
-          time: 91,
+          time: 35,
           title: "すてきなホリデイ / 竹内まりや",
           kind: "song",
         },
@@ -38,7 +33,7 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "song",
         },
         {
-          time: 875,
+          time: 870,
           title: "Snow halation / μ's",
           kind: "song",
         },
@@ -48,7 +43,7 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "talk",
         },
         {
-          time: 1142,
+          time: 1140,
           title: "スケジュール紹介・次のさくらみこさんへ",
           kind: "talk",
         },
@@ -62,32 +57,32 @@ export const holoXmasRelay2026: RelayEvent = {
       archive: "available",
       entries: [
         {
-          time: 69,
+          time: 64,
           title: "あいさつ",
           kind: "talk",
         },
         {
-          time: 165,
+          time: 152,
           title: "咲き誇れアイドル / さくらみこ",
           kind: "song",
         },
         {
-          time: 421,
+          time: 392,
           title: "恋人がサンタクロース / 松任谷由実",
           kind: "song",
         },
         {
-          time: 761,
+          time: 760,
           title: "告知",
           kind: "talk",
         },
         {
-          time: 796,
+          time: 791,
           title: "ray / BUMP OF CHICKEN feat. HATSUNE MIKU",
           kind: "song",
         },
         {
-          time: 1088,
+          time: 1093,
           title: "おわりのあいさつ・次のロボ子さんへ",
           kind: "talk",
         },
@@ -194,7 +189,7 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "talk",
         },
         {
-          time: 124,
+          time: 120,
           title: "メランコリック / Junky feat. 鏡音リン",
           kind: "song",
         },
@@ -204,7 +199,7 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "song",
         },
         {
-          time: 842,
+          time: 843,
           title: "i Love / azusa",
           kind: "song",
         },
@@ -433,12 +428,12 @@ export const holoXmasRelay2026: RelayEvent = {
       archive: "available",
       entries: [
         {
-          time: 60,
+          time: 47,
           title: "あいさつ",
           kind: "talk",
         },
         {
-          time: 108,
+          time: 105,
           title: "クリスマスソング / back number",
           kind: "song",
         },
@@ -448,12 +443,12 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "song",
         },
         {
-          time: 794,
+          time: 791,
           title: "寄り酔い / 和ぬか",
           kind: "song",
         },
         {
-          time: 1041,
+          time: 1036,
           title: "夜撫でるメノウ / Ayase",
           kind: "song",
         },
@@ -558,7 +553,7 @@ export const holoXmasRelay2026: RelayEvent = {
       archive: "available",
       entries: [
         {
-          time: 4,
+          time: 16,
           title: "あいさつ",
           kind: "talk",
         },
@@ -568,7 +563,7 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "song",
         },
         {
-          time: 193,
+          time: 181,
           title: "M / 浜崎あゆみ",
           kind: "song",
         },
@@ -578,7 +573,7 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "song",
         },
         {
-          time: 810,
+          time: 809,
           title: "HOT LIMIT / T.M.Revolution",
           kind: "song",
         },
@@ -646,22 +641,22 @@ export const holoXmasRelay2026: RelayEvent = {
           kind: "talk",
         },
         {
-          time: 104,
+          time: 90,
           title: "とくべチュ、して / =LOVE",
           kind: "song",
         },
         {
-          time: 412,
+          time: 391,
           title: "絶対アイドル辞めないで / =LOVE",
           kind: "song",
         },
         {
-          time: 776,
+          time: 771,
           title: "ビビッドキュート / 綺々羅々ヴィヴィ",
           kind: "song",
         },
         {
-          time: 1017,
+          time: 1005,
           title: "浮気したらあかんで / コレサワ",
           kind: "song",
         },
@@ -680,22 +675,22 @@ export const holoXmasRelay2026: RelayEvent = {
       archive: "available",
       entries: [
         {
-          time: 113,
+          time: 111,
           title: "あいさつ",
           kind: "talk",
         },
         {
-          time: 153,
+          time: 154,
           title: "会いたいロンリークリスマス / ℃-ute",
           kind: "song",
         },
         {
-          time: 441,
+          time: 443,
           title: "ぴったりしたいX'mas! / プッチモニ",
           kind: "song",
         },
         {
-          time: 676,
+          time: 686,
           title: "100回のKISS / 松浦亜弥",
           kind: "song",
         },
