@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.56.0](https://github.com/mitsugogo/azki-song-db/compare/v2.55.2...v2.56.0) (2026-12-25)
+
+### Features
+
+* **relay:** 前後の枠ボタンをホロメンのアイコン付きにし、切り替えのバッジを外す ([6436108](https://github.com/mitsugogo/azki-song-db/commit/6436108368f776aa60ae8edd40958038fcda03b9))
+* リレー再生の操作バーと動画情報を /watch と同じ表示にし、メニューに追加する ([cf76d0e](https://github.com/mitsugogo/azki-song-db/commit/cf76d0eb1ae5683c67b79636195d973d418a3fa0))
+* リレー歌枠を配信順に続けて再生する試作ページを追加 ([8c32755](https://github.com/mitsugogo/azki-song-db/commit/8c32755511f54e411bffe5f82c045d0900b0a146))
+
+### Bug Fixes
+
+* **relay:** YouTubeのタイムスタンプコメントでセトリ時刻を補正 ([3b3bff1](https://github.com/mitsugogo/azki-song-db/commit/3b3bff1cac4b1fa23a97d27ae02fd792a4840a28))
+* **relay:** いろは・フレアの枠のセトリ時刻をYouTubeコメントに合わせる ([e2b1e04](https://github.com/mitsugogo/azki-song-db/commit/e2b1e04eb43af31e166851f9b7a533302c41484d))
+
 ## [2.55.2](https://github.com/mitsugogo/azki-song-db/compare/v2.55.1...v2.55.2) (2026-12-13)
 
 ### Bug Fixes
