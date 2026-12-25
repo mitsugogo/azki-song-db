@@ -668,6 +668,10 @@
     "membersOnlyAccess": {
       "title": "メンバー限定コンテンツ解除 | {siteName}",
       "description": "所定のパスワードで有効化する、メンバー限定シートを含むデータの端末内閲覧"
+    },
+    "relay": {
+      "title": "リレー歌枠",
+      "description": "{hashtag} の各枠を、配信順に続けて再生できます。"
     }
   },
   "MembersOnlyAccess": {
@@ -2660,5 +2664,19 @@
         "description": "AZKiさんの活動に縁のある場所を、地図から探す。"
       }
     }
+  },
+  "Relay": {
+    "breadcrumb": "リレー歌枠",
+    "summary": "{slots}枠・{songs}曲",
+    "timeline": "リレーの枠",
+    "previous": "前の枠",
+    "next": "次の枠",
+    "songs": "{count}曲",
+    "unarchived": "アーカイブなし",
+    "skipped": "{members}さんの枠はアーカイブがないため飛ばしました",
+    "handoffAt": "{time}で次の枠へ",
+    "handoffAtEnd": "最後まで流して次の枠へ",
+    "finished": "リレーを最後まで再生しました",
+    "restart": "最初から"
   }
 }

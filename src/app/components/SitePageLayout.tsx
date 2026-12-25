@@ -25,6 +25,7 @@ const pageRoutes = new Set([
   "stream-archives",
   "terms",
   "privacy",
+  "relay",
 ]);
 
 /** ルートの読み込み境界の外で、通常ページのヘッダーとメニューを維持する。 */
