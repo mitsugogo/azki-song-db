@@ -1102,6 +1102,125 @@ describe("usePlayerControls", () => {
       expect(result.current.timedLiveCallText).toBeNull();
     });
 
+    describe("オリ曲モードの自動遷移", () => {
+      const release = (
+        title: string,
+        kind: "mv" | "animated" | "art-track",
+        overrides: Partial<Song> = {},
+      ): Song => ({
+        ...mockSongs[0],
+        title,
+        artist: "AZKi",
+        video_id: `${title}-${kind}`,
+        start: 0,
+        tags: {
+          mv: ["オリ曲", "オリ曲MV"],
+          animated: ["オリ曲", "オリ曲MV", "アニAZ"],
+          "art-track": ["オリ曲", "アートトラック"],
+        }[kind],
+        ...overrides,
+      });
+      // 一覧: A（MV・アニAZ・アートトラック）→ B（MVのみ）→ C（MV・アニAZ）→ D（アートトラックのみ）
+      const aMv = release("A", "mv");
+      const aAnimated = release("A", "animated");
+      const aArtTrack = release("A", "art-track");
+      const bMv = release("B", "mv");
+      const cMv = release("C", "mv");
+      const cAnimated = release("C", "animated");
+      const dArtTrack = release("D", "art-track");
+      const songs = [aMv, aAnimated, aArtTrack, bMv, cMv, cAnimated, dArtTrack];
+
+      const setup = (list = songs) => {
+        const player = createMockPlayer("", 0, 240);
+        const view = renderHook(() =>
+          usePlayerControls(list, list, mockGlobalPlayer, true),
+        );
+        const start = (song: Song) =>
+          act(() => view.result.current.changeCurrentSong(song));
+        const send = (data: number) =>
+          view.result.current.handleStateChange({
+            target: player,
+            data,
+          } as any);
+        const playToEnd = () => {
+          player.__setVideoId(view.result.current.currentSong!.video_id);
+          player.__setCurrentTime(1);
+          act(() => {
+            send(YouTube.PlayerState.PLAYING);
+            vi.advanceTimersByTime(4000);
+          });
+          act(() => {
+            player.__setCurrentTime(240);
+            send(YouTube.PlayerState.ENDED);
+          });
+          return view.result.current.currentSong?.video_id;
+        };
+        return { ...view, player, start, send, playToEnd };
+      };
+
+      const prefer = (kind: string) =>
+        localStorage.setItem("preferred-release-variant", JSON.stringify(kind));
+
+      it("別の版へは進まず、一覧の次の曲へ進む", () => {
+        const { start, playToEnd } = setup();
+        start(aMv);
+
+        expect(playToEnd()).toBe(bMv.video_id);
+        expect(playToEnd()).toBe(cMv.video_id);
+        expect(playToEnd()).toBe(dArtTrack.video_id);
+      });
+
+      it("選んだ種類がない曲を挟んでも、次にある曲ではその種類を再生する", () => {
+        prefer("animated");
+        const { start, playToEnd } = setup();
+        start(aAnimated);
+
+        expect(playToEnd()).toBe(bMv.video_id);
+        expect(playToEnd()).toBe(cAnimated.video_id);
+        expect(playToEnd()).toBe(dArtTrack.video_id);
+      });
+
+      it("一覧の最後の曲が終わったら、先頭の曲を選んだ種類で再生する", () => {
+        prefer("art-track");
+        const { start, playToEnd } = setup();
+        start(dArtTrack);
+
+        expect(playToEnd()).toBe(aArtTrack.video_id);
+      });
+
+      it("曲の終了秒がある場合も、再生中の監視から一覧の次の曲へ進む", () => {
+        const aMvWithEnd = { ...aMv, end: 200 };
+        const { result, player, start, send } = setup([
+          aMvWithEnd,
+          ...songs.slice(1),
+        ]);
+        start(aMvWithEnd);
+        player.__setVideoId(aMvWithEnd.video_id);
+        player.__setCurrentTime(1);
+        act(() => {
+          send(YouTube.PlayerState.PLAYING);
+          vi.advanceTimersByTime(4000);
+        });
+        act(() => {
+          player.__setCurrentTime(200.4);
+          vi.advanceTimersByTime(500);
+        });
+
+        expect(result.current.currentSong?.video_id).toBe(bMv.video_id);
+      });
+
+      it("ランダム再生でも1曲1候補にして、選んだ種類を優先する", () => {
+        prefer("animated");
+        const { result } = setup();
+        const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0.5);
+        act(() => result.current.playRandomSong(songs));
+        randomSpy.mockRestore();
+
+        // 4曲のうち3番目
+        expect(result.current.currentSong).toBe(cAnimated);
+      });
+    });
+
     it("検索フィルタ中のENDEDではフィルタ内の次曲に遷移する", () => {
       const filteredSongs: Song[] = [
         { ...mockSongs[0], video_id: "qVid", start: 100 },

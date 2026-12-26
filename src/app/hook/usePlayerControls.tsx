@@ -12,7 +12,13 @@ import useSongPlayCounts, {
 import { siteConfig } from "../config/siteConfig";
 import historyHelper from "../lib/history";
 import { WATCH_PATH, normalizeWatchTimeParam } from "../lib/watchUrl";
-import { groupReleaseVariants } from "../[locale]/discography/utils/releaseVariants";
+import {
+  choosePreferredReleaseVariant,
+  getReleasePlaybackQueue,
+  groupReleaseVariants,
+  type ReleaseVariantGroup,
+} from "../[locale]/discography/utils/releaseVariants";
+import usePreferredReleaseVariant from "./usePreferredReleaseVariant";
 
 // サーバ側のルーティング設定と同期するため、クライアント上の現在の URL
 // にロケールプレフィックスが付いているかを検出して付与するヘルパー。
@@ -90,6 +96,9 @@ const usePlayerControls = (
     defaultValue: false,
   });
 
+  // === MV・アニAZ・アートトラックなどのうち、最後に選んだ種類 ===
+  const { preferredKind } = usePreferredReleaseVariant();
+
   // === 内部参照 ===
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const youtubeVideoIdRef = useRef("");
@@ -119,6 +128,8 @@ const usePlayerControls = (
   // songs配列とnextSongの最新値をrefで保持
   const songsRef = useRef(songs);
   const nextSongRef = useRef(nextSong);
+  const isOriginalSongsModeRef = useRef(isOriginalSongsMode);
+  const preferredKindRef = useRef(preferredKind);
   // changeCurrentSongの最新値をrefで保持（setInterval内で使用）
   const changeCurrentSongRef = useRef<
     (
@@ -147,6 +158,11 @@ const usePlayerControls = (
   }, [nextSong]);
 
   useEffect(() => {
+    isOriginalSongsModeRef.current = isOriginalSongsMode;
+    preferredKindRef.current = preferredKind;
+  }, [isOriginalSongsMode, preferredKind]);
+
+  useEffect(() => {
     const initialTitle = document.title?.trim();
     defaultDocumentTitleRef.current = initialTitle || siteConfig.siteName;
   }, []);
@@ -170,8 +186,13 @@ const usePlayerControls = (
             ? releaseGroups[currentIndex + 1]
             : null;
 
-        setPreviousSong(previousGroup?.representative ?? null);
-        setNextSong(nextGroup?.representative ?? null);
+        const chooseVariant = (group: ReleaseVariantGroup | null) =>
+          group
+            ? choosePreferredReleaseVariant(group.variants, preferredKind)
+            : null;
+
+        setPreviousSong(chooseVariant(previousGroup));
+        setNextSong(chooseVariant(nextGroup));
         return;
       }
 
@@ -187,7 +208,7 @@ const usePlayerControls = (
       setPreviousSong(prev);
       setNextSong(next);
     },
-    [isOriginalSongsMode],
+    [isOriginalSongsMode, preferredKind],
   );
 
   // URL操作ヘルパは外部ライブラリに移譲
@@ -488,12 +509,15 @@ const usePlayerControls = (
 
   const playRandomSong = useCallback(
     (songsList: Song[]) => {
-      if (songsList.length === 0) return;
+      const candidates = isOriginalSongsMode
+        ? getReleasePlaybackQueue(songsList, preferredKind)
+        : songsList;
+      if (candidates.length === 0) return;
       const randomSong =
-        songsList[Math.floor(Math.random() * songsList.length)];
+        candidates[Math.floor(Math.random() * candidates.length)];
       changeCurrentSong(randomSong);
     },
-    [changeCurrentSong],
+    [changeCurrentSong, isOriginalSongsMode, preferredKind],
   );
 
   const searchCurrentSongOnVideo = useCallback(
@@ -767,8 +791,11 @@ const usePlayerControls = (
           const nextSongInVideo = getNextSongInVideo(currentSongForNext);
           // フィルタ済みの songs を優先して次曲を決定する（検索フィルタが有効な場合の同期問題対策）
           let autoNextSong: Song | null = null;
-          // まず同一動画内での次曲を優先
-          if (
+          if (isOriginalSongsModeRef.current) {
+            // 元データには同じ曲の別の版も並ぶため、一覧の並びで決めた次曲だけを使う
+            autoNextSong = nextSongRef.current;
+          } else if (
+            // まず同一動画内での次曲を優先
             nextSongInVideo &&
             !isSameSong(nextSongInVideo, currentSongRef.current) &&
             isSongInList(nextSongInVideo, songsRef.current)
@@ -965,7 +992,10 @@ const usePlayerControls = (
         const nextSongInVideo = getNextSongInVideo(currentSongRef.current);
         // ended 時はまず同一動画内の次曲を探し、なければ filtered songs の次、最後に全体の先頭を再生
         let autoNextSong: Song | null = null;
-        if (
+        if (isOriginalSongsModeRef.current) {
+          // 元データには同じ曲の別の版も並ぶため、一覧の並びで決めた次曲だけを使う
+          autoNextSong = nextSongRef.current;
+        } else if (
           nextSongInVideo &&
           !isSameSong(nextSongInVideo, currentSongRef.current) &&
           isSongInList(nextSongInVideo, songsRef.current)
@@ -989,7 +1019,12 @@ const usePlayerControls = (
           changeCurrentSongRef.current(autoNextSong);
         } else if (songsRef.current.length > 0) {
           // songsRef の先頭が現在の曲でない場合のみ先頭へ移動
-          const first = songsRef.current[0];
+          const first = isOriginalSongsModeRef.current
+            ? getReleasePlaybackQueue(
+                songsRef.current,
+                preferredKindRef.current,
+              )[0]
+            : songsRef.current[0];
           if (first && !isSameSong(first, currentSongRef.current)) {
             changeCurrentSongRef.current(first);
           }

@@ -26,9 +26,11 @@ import { getCollabUnitName } from "../config/collabUnits";
 import { getYoutubeVisibleHashtagBodies } from "../lib/hashtag";
 import AdminTools from "./AdminTools";
 import ReleaseVariantSwitcher from "../[locale]/discography/components/ReleaseVariantSwitcher";
+import usePreferredReleaseVariant from "../hook/usePreferredReleaseVariant";
 import {
   findReleaseVariantByInstanceKey,
   findReleaseVariantGroup,
+  getReleaseVariantKind,
   getSongInstanceKey,
 } from "../[locale]/discography/utils/releaseVariants";
 
@@ -796,6 +798,7 @@ const NowPlayingSongInfo = ({
     () => resolveMetaDateLabel(videoInfo, locale, t),
     [locale, t, videoInfo],
   );
+  const { setPreferredKind } = usePreferredReleaseVariant();
   const currentVariantGroup = useMemo(
     () => findReleaseVariantGroup(allSongs, currentSong),
     [allSongs, currentSong],
@@ -847,7 +850,9 @@ const NowPlayingSongInfo = ({
                         currentVariantGroup.variants,
                         value,
                       );
-                      if (nextSong) changeCurrentSong(nextSong);
+                      if (!nextSong) return;
+                      setPreferredKind(getReleaseVariantKind(nextSong));
+                      changeCurrentSong(nextSong);
                     }}
                     testId="watch-release-variant"
                   />

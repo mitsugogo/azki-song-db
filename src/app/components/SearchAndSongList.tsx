@@ -33,7 +33,17 @@ import { usePlaylistActions } from "../hook/usePlaylistActions";
 import Loading from "../[locale]/loading";
 import { getSongMode, type SongMode } from "./songModeMenu";
 import SongModeControls from "./SongModeControls";
-import { groupReleaseVariants } from "../[locale]/discography/utils/releaseVariants";
+import {
+  choosePreferredReleaseVariant,
+  getReleasePlaybackQueue,
+  getSongInstanceKey,
+  groupReleaseVariants,
+} from "../[locale]/discography/utils/releaseVariants";
+import usePreferredReleaseVariant from "../hook/usePreferredReleaseVariant";
+import {
+  sortSongsByBroadcastOrder,
+  type SongListOrder,
+} from "../lib/songListOrder";
 import {
   COMPACT_TABLETOP_TAB_HEIGHT,
   type TabletopPanes,
@@ -59,6 +69,8 @@ type SearchAndSongListProps = {
 };
 
 type SearchAndSongListPropsExt = {
+  /** 一覧の並び順の変更を伝える。並べ替えのないプレイリスト再生中は null */
+  onListOrderChange?: (order: SongListOrder | null) => void;
   isOverlayOpen?: boolean;
   setIsOverlayOpen?: (open: boolean) => void;
   isTheaterMode?: boolean;
@@ -66,34 +78,6 @@ type SearchAndSongListPropsExt = {
   tabletopPanes?: TabletopPanes;
   tabletopVariant?: TabletopVariant;
   tabletopView?: TabletopView;
-};
-
-const sortSongsByBroadcastOrder = (
-  songs: Song[],
-  sortOrder: "asc" | "desc",
-) => {
-  const order = sortOrder === "asc" ? 1 : -1;
-
-  return [...songs].sort((leftSong, rightSong) => {
-    const leftDate = new Date(leftSong.broadcast_at || "").getTime();
-    const rightDate = new Date(rightSong.broadcast_at || "").getTime();
-
-    const normalizedLeftDate = Number.isNaN(leftDate) ? 0 : leftDate;
-    const normalizedRightDate = Number.isNaN(rightDate) ? 0 : rightDate;
-
-    if (normalizedLeftDate !== normalizedRightDate) {
-      return (normalizedLeftDate - normalizedRightDate) * order;
-    }
-
-    const leftOrder = leftSong.source_order ?? Number.MAX_SAFE_INTEGER;
-    const rightOrder = rightSong.source_order ?? Number.MAX_SAFE_INTEGER;
-
-    if (leftOrder !== rightOrder) {
-      return leftOrder - rightOrder;
-    }
-
-    return leftSong.title.localeCompare(rightSong.title) * order;
-  });
 };
 
 const isSamePlaylistEntries = (
@@ -125,6 +109,7 @@ export default function SearchAndSongList({
   searchSongs,
   showPlaylistSelector,
   setShowPlaylistSelector,
+  onListOrderChange,
   isOverlayOpen,
   setIsOverlayOpen,
   isTheaterMode,
@@ -138,7 +123,7 @@ export default function SearchAndSongList({
   const currentSongMode = getSongMode(searchTerm);
 
   const [searchValue, setSearchValue] = useState<string[]>([]);
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">(() =>
+  const [sortOrder, setSortOrder] = useState<SongListOrder>(() =>
     currentSongMode === "original-songs" ? "asc" : "desc",
   );
   const previousSongModeRef = useRef<SongMode>(currentSongMode);
@@ -203,13 +188,49 @@ export default function SearchAndSongList({
 
     return sortSongsByBroadcastOrder(songs, sortOrder);
   }, [isPlaylistMode, songs, sortOrder]);
-  const displayedSongs = useMemo(
+  const { preferredKind } = usePreferredReleaseVariant();
+  const releaseGroups = useMemo(
     () =>
       currentSongMode === "original-songs" && !isPlaylistMode
-        ? groupReleaseVariants(sortedSongs).map((group) => group.representative)
-        : sortedSongs,
+        ? groupReleaseVariants(sortedSongs)
+        : null,
     [currentSongMode, isPlaylistMode, sortedSongs],
   );
+  const displayedSongs = useMemo(
+    () => releaseGroups?.map((group) => group.representative) ?? sortedSongs,
+    [releaseGroups, sortedSongs],
+  );
+  // 一覧の各曲で実際に再生する版（displayedSongs と同じ並び）
+  const playableSongs = useMemo(
+    () =>
+      releaseGroups?.map((group) =>
+        choosePreferredReleaseVariant(group.variants, preferredKind),
+      ) ?? sortedSongs,
+    [preferredKind, releaseGroups, sortedSongs],
+  );
+  // 代表以外の版を再生していても、一覧ではその曲のカードを再生中として扱う
+  const listedCurrentSong = useMemo(() => {
+    if (!currentSong || !releaseGroups) return currentSong;
+    const currentKey = getSongInstanceKey(currentSong);
+    return (
+      releaseGroups.find((group) =>
+        group.variants.some(
+          (variant) => getSongInstanceKey(variant) === currentKey,
+        ),
+      )?.representative ?? currentSong
+    );
+  }, [currentSong, releaseGroups]);
+  const playListedSong = useCallback(
+    (song: Song) => {
+      changeCurrentSong(playableSongs[displayedSongs.indexOf(song)] ?? song);
+    },
+    [changeCurrentSong, displayedSongs, playableSongs],
+  );
+
+  const listOrder = isPlaylistMode ? null : sortOrder;
+  useEffect(() => {
+    onListOrderChange?.(listOrder);
+  }, [listOrder, onListOrderChange]);
 
   const { playPlaylist, disablePlaylistMode, decodePlaylistFromUrl } =
     usePlaylistActions({
@@ -310,9 +331,21 @@ export default function SearchAndSongList({
     setSongs(sortedModeSongs);
 
     if (sortedModeSongs.length > 0) {
-      changeCurrentSong(sortedModeSongs[0]);
+      changeCurrentSong(
+        currentSongMode === "original-songs" && !isPlaylistMode
+          ? getReleasePlaybackQueue(sortedModeSongs, preferredKind)[0]
+          : sortedModeSongs[0],
+      );
     }
-  }, [allSongs, changeCurrentSong, currentSongMode, searchSongs, setSongs]);
+  }, [
+    allSongs,
+    changeCurrentSong,
+    currentSongMode,
+    isPlaylistMode,
+    preferredKind,
+    searchSongs,
+    setSongs,
+  ]);
 
   return (
     <section
@@ -341,7 +374,7 @@ export default function SearchAndSongList({
               <SongModeControls
                 currentSongMode={currentSongMode}
                 onSelectSongMode={setSearchTerm}
-                onSurprise={() => playRandomSong(displayedSongs)}
+                onSurprise={() => playRandomSong(playableSongs)}
                 onPlaylist={() => setShowPlaylistSelector(true)}
                 sizeClassName="text-sm"
               />
@@ -353,7 +386,7 @@ export default function SearchAndSongList({
               <SongModeControls
                 currentSongMode={currentSongMode}
                 onSelectSongMode={setSearchTerm}
-                onSurprise={() => playRandomSong(displayedSongs)}
+                onSurprise={() => playRandomSong(playableSongs)}
                 onPlaylist={() => setShowPlaylistSelector(true)}
                 sizeClassName="text-xs"
               />
@@ -413,8 +446,8 @@ export default function SearchAndSongList({
             <Suspense fallback={<Loading />}>
               <SongsList
                 songs={displayedSongs}
-                currentSong={currentSong}
-                changeCurrentSong={changeCurrentSong as any}
+                currentSong={listedCurrentSong}
+                changeCurrentSong={playListedSong}
                 hideFutureSongs={hideFutureSongs}
                 isPlaylistMode={isPlaylistMode}
               />
@@ -475,7 +508,7 @@ export default function SearchAndSongList({
                 <SongModeControls
                   currentSongMode={currentSongMode}
                   onSelectSongMode={setSearchTerm}
-                  onSurprise={() => playRandomSong(displayedSongs)}
+                  onSurprise={() => playRandomSong(playableSongs)}
                   onPlaylist={() => setShowPlaylistSelector(true)}
                   sizeClassName="text-xs"
                 />
@@ -511,8 +544,8 @@ export default function SearchAndSongList({
                   <Suspense fallback={<Loading />}>
                     <SongsList
                       songs={displayedSongs}
-                      currentSong={currentSong}
-                      changeCurrentSong={changeCurrentSong as any}
+                      currentSong={listedCurrentSong}
+                      changeCurrentSong={playListedSong}
                       hideFutureSongs={hideFutureSongs}
                       isInOverlay={true}
                       isPlaylistMode={isPlaylistMode}
