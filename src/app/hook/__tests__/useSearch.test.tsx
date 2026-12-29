@@ -1,4 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { Suspense, useEffect, useState } from "react";
+import { hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import useSearch from "../useSearch";
 import { Song } from "../../types/song";
@@ -898,6 +901,66 @@ describe("useSearch", () => {
       },
       { timeout: 1000 },
     );
+  });
+
+  it("URL の q を最初の描画から検索語に反映する", () => {
+    (useSearchParams as any).mockReturnValue({
+      get: vi.fn((key: string) => (key === "q" ? "original-songs" : null)),
+    });
+
+    const renderedTerms: string[] = [];
+    renderHook(() => {
+      const search = useSearch(mockSongs);
+      renderedTerms.push(search.searchTerm);
+      return search;
+    });
+
+    expect(new Set(renderedTerms)).toEqual(new Set(["original-songs"]));
+  });
+
+  it("ハイドレーション直後に曲データが届いても、URL の q より先に全曲の状態にならない", async () => {
+    (useSearchParams as any).mockReturnValue({
+      get: vi.fn((key: string) => (key === "q" ? "original-songs" : null)),
+    });
+
+    // /watch と同じく、ページ本体は loading の Suspense 境界の中で遅れて
+    // ハイドレーションされ、曲データはその外側で先に取得済みになっている。
+    const loadedSongs = Promise.resolve(mockSongs);
+    const termsAfterLoad: string[] = [];
+    const Page = () => {
+      const [allSongs, setAllSongs] = useState<Song[]>([]);
+      const { searchTerm } = useSearch(allSongs);
+      useEffect(() => {
+        void loadedSongs.then(setAllSongs);
+      }, []);
+      if (allSongs.length > 0) termsAfterLoad.push(searchTerm);
+      return <p>{allSongs.length}</p>;
+    };
+    const app = (
+      <Suspense fallback={null}>
+        <Page />
+      </Suspense>
+    );
+
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(app);
+
+    // act は優先度の違う更新をまとめて流すため、実際の順序を見るここでは使わない
+    const actGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const previousActEnvironment = actGlobal.IS_REACT_ACT_ENVIRONMENT;
+    actGlobal.IS_REACT_ACT_ENVIRONMENT = false;
+    let root: Root | null = null;
+    try {
+      root = hydrateRoot(container, app);
+      await vi.waitFor(() => {
+        expect(container.textContent).toBe(String(mockSongs.length));
+      });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(new Set(termsAfterLoad)).toEqual(new Set(["original-songs"]));
+    } finally {
+      root?.unmount();
+      actGlobal.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+    }
   });
 
   it("オリ曲モードが動作する", async () => {
