@@ -243,6 +243,46 @@ describe("useSearch", () => {
     );
   });
 
+  it("楽曲タグもプレフィックスなしの通常検索で検索できる", async () => {
+    const songWithSongTag: Song = {
+      ...mockSongs[0],
+      tags: [],
+      song_tags: ["ARIA", "アニソン"],
+    };
+    const { result } = renderHook(() =>
+      useSearch([songWithSongTag, mockSongs[1]]),
+    );
+
+    result.current.setSearchTerm("ARIA");
+
+    await waitFor(
+      () => {
+        expect(result.current.songs).toEqual([songWithSongTag]);
+      },
+      { timeout: 1000 },
+    );
+  });
+
+  it("楽曲タグが一致する曲をプレフィックスなしの除外検索で除外できる", async () => {
+    const songWithSongTag: Song = {
+      ...mockSongs[0],
+      tags: [],
+      song_tags: ["ARIA", "アニソン"],
+    };
+    const { result } = renderHook(() =>
+      useSearch([songWithSongTag, mockSongs[1]]),
+    );
+
+    result.current.setSearchTerm("-ARIA");
+
+    await waitFor(
+      () => {
+        expect(result.current.songs).toEqual([mockSongs[1]]);
+      },
+      { timeout: 1000 },
+    );
+  });
+
   it("年検索が動作する", async () => {
     const { result } = renderHook(() => useSearch(mockSongs));
 
