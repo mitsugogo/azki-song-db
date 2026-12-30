@@ -325,7 +325,7 @@ const useSearch = (allSongs: Song[], options?: UseSearchOptions) => {
             .map((sing) => sing.trim())
             .some((sing) => equalsOrIncludes(sing, word)) ||
           someEqualsOrIncludes(song.sing_aliases ?? [], word) ||
-          song.tags
+          [...song.tags, ...(song.song_tags ?? [])]
             .join(",")
             .toLowerCase()
             .split(",")
