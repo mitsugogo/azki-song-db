@@ -1,5 +1,5 @@
 import React from "react";
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Song } from "../../types/song";
 
@@ -149,6 +149,9 @@ const globalPlayerMockValue = {
   setSeekTo: vi.fn(),
 };
 
+const songListProps = vi.hoisted(() => ({ current: null as any }));
+const mainPlayerControlsSpy = vi.hoisted(() => vi.fn());
+
 vi.mock("../PlayerSection", () => ({
   __esModule: true,
   default: () => <div data-testid="player-section" />,
@@ -156,7 +159,10 @@ vi.mock("../PlayerSection", () => ({
 
 vi.mock("../SearchAndSongList", () => ({
   __esModule: true,
-  default: () => <div data-testid="search-and-song-list" />,
+  default: (props: any) => {
+    songListProps.current = props;
+    return <div data-testid="search-and-song-list" />;
+  },
 }));
 
 vi.mock("../NowPlayingSongInfo", () => ({
@@ -192,7 +198,10 @@ vi.mock("../../hook/useSearch", () => ({
 
 vi.mock("../../hook/useMainPlayerControls", () => ({
   __esModule: true,
-  default: () => controlsState,
+  default: (options: unknown) => {
+    mainPlayerControlsSpy(options);
+    return controlsState;
+  },
 }));
 
 vi.mock("../../hook/useGlobalPlayer", () => ({
@@ -226,6 +235,45 @@ describe("MainPlayer", () => {
     controlsState.currentSong = originalSong;
     controlsState.videoId = originalSong.video_id;
     controlsState.startTime = Number(originalSong.start);
+  });
+
+  it("オリ曲モードの再生順を、一覧の並び順に合わせる", () => {
+    const older = { ...originalSong, video_id: "orig-older", source_order: 2 };
+    const sameDayFirst = { ...older, video_id: "orig-first", source_order: 1 };
+    const newer = {
+      ...originalSong,
+      video_id: "orig-newer",
+      broadcast_at: "2025-03-01",
+    };
+    searchState.searchTerm = "original-songs";
+    searchState.songs = [older, sameDayFirst, newer];
+    const lastOptions = () => {
+      const options = mainPlayerControlsSpy.mock.lastCall![0];
+      return {
+        ids: options.songs.map((song: Song) => song.video_id),
+        isOriginalSongsMode: options.isOriginalSongsMode,
+      };
+    };
+
+    render(<MainPlayer />);
+    expect(lastOptions()).toEqual({
+      ids: ["orig-first", "orig-older", "orig-newer"],
+      isOriginalSongsMode: true,
+    });
+
+    act(() => songListProps.current.onListOrderChange("desc"));
+    expect(lastOptions().ids).toEqual([
+      "orig-newer",
+      "orig-first",
+      "orig-older",
+    ]);
+
+    // プレイリスト再生中は1曲1枚にまとめないので、元の並びのまま進む
+    act(() => songListProps.current.onListOrderChange(null));
+    expect(lastOptions()).toEqual({
+      ids: ["orig-older", "orig-first", "orig-newer"],
+      isOriginalSongsMode: false,
+    });
   });
 
   it("モード切替で現在曲が一覧外になっても、曲が変わっていなければ全曲へ戻さない", async () => {

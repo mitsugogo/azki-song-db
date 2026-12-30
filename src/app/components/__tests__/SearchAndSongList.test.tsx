@@ -57,9 +57,13 @@ vi.mock("@mantine/core", () => {
 
 vi.mock("../SongList", () => ({
   __esModule: true,
-  default: ({ songs }: { songs: Song[] }) => (
-    <div data-testid="songs-list-order">
-      {songs.map((song) => song.title).join("|")}
+  default: ({ songs, currentSong, changeCurrentSong }: any) => (
+    <div
+      data-testid="songs-list-order"
+      data-current-video-id={currentSong?.video_id}
+      onClick={() => changeCurrentSong(songs[0])}
+    >
+      {songs.map((song: Song) => song.title).join("|")}
     </div>
   ),
 }));
@@ -208,6 +212,7 @@ describe("SearchAndSongList", () => {
     playlistsMock.isDuplicate.mockReturnValue(false);
     playlistActionsMock.decodePlaylistFromUrl.mockReturnValue(null);
     window.history.replaceState({}, "", "/");
+    localStorage.clear();
   });
 
   it("横持ちでは曲名領域を確保するため一覧を40%幅にする", () => {
@@ -348,6 +353,61 @@ describe("SearchAndSongList", () => {
         "Old Original|New Original",
       );
     });
+  });
+
+  it("オリ曲モードでは代表以外の版を再生中でも、その曲を再生中として一覧へ渡す", () => {
+    render(
+      <SearchAndSongList
+        {...baseProps}
+        currentSong={oldOriginalArtTrack}
+        songs={[oldOriginal, oldOriginalArtTrack, newOriginal]}
+        searchTerm="original-songs"
+      />,
+    );
+
+    expect(screen.getAllByTestId("songs-list-order")[0]).toHaveAttribute(
+      "data-current-video-id",
+      oldOriginal.video_id,
+    );
+  });
+
+  it.each([
+    ["art-track", oldOriginalArtTrack],
+    ["animated", oldOriginal],
+  ])("一覧の曲を選ぶと、前回選んだ種類（%s）を優先する", (kind, expected) => {
+    localStorage.setItem("preferred-release-variant", JSON.stringify(kind));
+    render(
+      <SearchAndSongList
+        {...baseProps}
+        songs={[oldOriginal, oldOriginalArtTrack, newOriginal]}
+        searchTerm="original-songs"
+      />,
+    );
+
+    fireEvent.click(screen.getAllByTestId("songs-list-order")[0]);
+    expect(baseProps.changeCurrentSong).toHaveBeenCalledWith(expected);
+  });
+
+  it("並び順の変更を伝え、並べ替えのないプレイリスト再生中はnullを伝える", () => {
+    const onListOrderChange = vi.fn();
+    const props = {
+      ...baseProps,
+      songs: [oldOriginal, newOriginal],
+      searchTerm: "original-songs",
+      onListOrderChange,
+    };
+    const { unmount } = render(<SearchAndSongList {...props} />);
+    expect(onListOrderChange).toHaveBeenLastCalledWith("asc");
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "sortAscending" })[0],
+    );
+    expect(onListOrderChange).toHaveBeenLastCalledWith("desc");
+    unmount();
+
+    window.history.replaceState({}, "", "/?playlist=abc");
+    render(<SearchAndSongList {...props} />);
+    expect(onListOrderChange).toHaveBeenLastCalledWith(null);
   });
 
   it("オリ曲モードで古い順にして先頭曲を再生し、他モードで新しい順へ戻す", async () => {

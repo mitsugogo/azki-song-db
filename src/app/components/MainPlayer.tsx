@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useLocalStorage } from "@mantine/hooks";
 import { motion } from "motion/react";
 
@@ -11,6 +11,12 @@ import { useGlobalPlayer } from "../hook/useGlobalPlayer";
 import useMainPlayerControls from "../hook/useMainPlayerControls";
 import { usePathname } from "next/navigation";
 import { isWatchPagePath } from "../lib/watchUrl";
+import {
+  sortSongsByBroadcastOrder,
+  type SongListOrder,
+} from "../lib/songListOrder";
+import usePreferredReleaseVariant from "../hook/usePreferredReleaseVariant";
+import { getReleasePlaybackQueue } from "../[locale]/discography/utils/releaseVariants";
 import { getSongMode } from "./songModeMenu";
 
 // Components
@@ -50,7 +56,19 @@ export default function MainPlayer({
 
   const { songs, setSongs, searchTerm, setSearchTerm, searchSongs } =
     useSearch(allSongs);
-  const isOriginalSongsMode = getSongMode(searchTerm) === "original-songs";
+  // 楽曲一覧の並び順。並べ替えのないプレイリスト再生中は null
+  const [listOrder, setListOrder] = useState<SongListOrder | null>("asc");
+  const { preferredKind } = usePreferredReleaseVariant();
+  const isOriginalSongsMode =
+    getSongMode(searchTerm) === "original-songs" && listOrder !== null;
+  // オリ曲モードでは、一覧に見えている並びのまま次の曲へ進む
+  const playbackSongs = useMemo(
+    () =>
+      isOriginalSongsMode && listOrder !== null
+        ? sortSongsByBroadcastOrder(songs, listOrder)
+        : songs,
+    [isOriginalSongsMode, listOrder, songs],
+  );
 
   const {
     currentSong,
@@ -79,7 +97,7 @@ export default function MainPlayer({
     playerControls,
     syncCurrentTimeFromPlayer,
   } = useMainPlayerControls({
-    songs,
+    songs: playbackSongs,
     allSongs,
     globalPlayer,
     isOriginalSongsMode,
@@ -139,7 +157,7 @@ export default function MainPlayer({
 
   useEffect(() => {
     if (!currentSong) return;
-    setPreviousAndNextSongs(currentSong, songs);
+    setPreviousAndNextSongs(currentSong, playbackSongs);
   }, [currentSong]);
 
   useEffect(() => {
@@ -226,13 +244,26 @@ export default function MainPlayer({
       searchTerm.includes("original-songs")
     ) {
       // オリ曲モード → 先頭曲
-      changeCurrentSong(songs[0]);
+      changeCurrentSong(
+        isOriginalSongsMode
+          ? getReleasePlaybackQueue(playbackSongs, preferredKind)[0]
+          : songs[0],
+      );
       return;
     }
 
     // それ以外 → ランダム再生
     playRandomSong(songs);
-  }, [songs, currentSong, searchTerm, changeCurrentSong, playRandomSong]);
+  }, [
+    songs,
+    playbackSongs,
+    isOriginalSongsMode,
+    preferredKind,
+    currentSong,
+    searchTerm,
+    changeCurrentSong,
+    playRandomSong,
+  ]);
 
   // URLにvとtが揃ったリクエストが新たに発生した場合
   useEffect(() => {
@@ -352,6 +383,7 @@ export default function MainPlayer({
             searchSongs={searchSongs}
             showPlaylistSelector={showPlaylistSelector}
             setShowPlaylistSelector={setShowPlaylistSelector}
+            onListOrderChange={setListOrder}
             isOverlayOpen={isSongListOverlayOpen}
             setIsOverlayOpen={setIsSongListOverlayOpen}
             isTheaterMode={false}
@@ -402,6 +434,7 @@ export default function MainPlayer({
                 searchSongs={searchSongs}
                 showPlaylistSelector={showPlaylistSelector}
                 setShowPlaylistSelector={setShowPlaylistSelector}
+                onListOrderChange={setListOrder}
                 isOverlayOpen={isSongListOverlayOpen}
                 setIsOverlayOpen={setIsSongListOverlayOpen}
                 isTheaterMode={true}
