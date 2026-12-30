@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.56.1](https://github.com/mitsugogo/azki-song-db/compare/v2.56.0...v2.56.1) (2026-12-30)
+
+### Bug Fixes
+
+* vite・mysql2・semver・@tinyhttp/send の脆弱性を override で解消する ([660585f](https://github.com/mitsugogo/azki-song-db/commit/660585f8e115f84cf36a915cf026538909ab0f36))
+* オリ曲モードの次の曲を一覧の並びに合わせ、選んだ動画バージョンを優先する ([11a7efa](https://github.com/mitsugogo/azki-song-db/commit/11a7efa1365791cb9b0942a7f13ceb86b87a34a5))
+* 曲を指定したモードのURLで先頭の曲に置き換わらないようにする ([44fd4a3](https://github.com/mitsugogo/azki-song-db/commit/44fd4a3dc2eef5fc61417ae0fd26f0c7dfec48ee))
+* 通常検索と除外検索で楽曲タグも対象にする ([f889c3a](https://github.com/mitsugogo/azki-song-db/commit/f889c3a9e1867b49ce5aec235df69c6d4df76fa3)), references [#589](https://github.com/mitsugogo/azki-song-db/issues/589)
+
 ## [2.56.0](https://github.com/mitsugogo/azki-song-db/compare/v2.55.2...v2.56.0) (2026-12-25)
 
 ### Features
