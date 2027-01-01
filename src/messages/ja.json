@@ -1601,6 +1601,23 @@
     "ranking": {
       "open": "ランキング"
     },
+    "filter": {
+      "label": "表示する地点",
+      "all": "すべて",
+      "unvisited": "未訪問 {count}",
+      "visited": "訪問済 {count}"
+    },
+    "quickRecord": {
+      "saved": "訪問を記録しました",
+      "undo": "元に戻す",
+      "addNote": "メモを追加"
+    },
+    "sheet": {
+      "toggle": "シートを開閉"
+    },
+    "admin": {
+      "toggle": "管理ツール"
+    },
     "usage": {
       "userCount": "{count}人が利用中"
     },
@@ -1683,16 +1700,24 @@
       "count": "{count} 件",
       "layerProgress": "{done}件 / {total}件 ({percent}%)",
       "visitedBadge": "訪問済",
-      "recordedTitle": "記録済み",
-      "sharedRecordedTitle": "{nickname} さんの訪問済み",
-      "recordedCount": "{visible} / {total} 件",
+      "unvisitedBadge": "未訪問",
       "emptyVisited": "まだ記録がありません。",
       "nearbyLoading": "現在地を取得しています...",
       "nearbySummary": "現在地から10km以内・近い順",
       "nearbyCount": "{count}件",
+      "nearbyDirection": "{direction}へ {distance}",
+      "directions": {
+        "n": "北",
+        "ne": "北東",
+        "e": "東",
+        "se": "南東",
+        "s": "南",
+        "sw": "南西",
+        "w": "西",
+        "nw": "北西"
+      },
       "emptyNearby": "現在地から10km以内に聖地はありません。",
-      "openPostLink": "投稿リンクを開く",
-      "loadMore": "さらに{count}件表示"
+      "openPostLink": "投稿リンクを開く"
     },
     "popup": {
       "uniqueVisitors": "{count}人が訪問済",
@@ -1710,6 +1735,7 @@
       "addToItinerary": "旅程に追加",
       "inItinerary": "旅程に追加済み",
       "recordVisit": "訪問を記録",
+      "recordWithDetails": "日付・メモ付きで記録",
       "editVisit": "訪問を編集",
       "deleteVisited": "訪問済を削除"
     },
@@ -1753,10 +1779,6 @@
       "clearItinerary": "訪問予定をすべて削除しますか？",
       "stopSharing": "訪問状況の公開を中止しますか？ 共有URLからは閲覧できなくなります。ニックネームとランキング公開設定は維持されます。"
     },
-    "aria": {
-      "edit": "編集",
-      "delete": "削除"
-    },
     "errors": {
       "locationsFetchFailed": "聖地マップの取得に失敗しました",
       "visitedFetchFailed": "訪問ログの取得に失敗しました",
@@ -1788,12 +1810,16 @@
     "loading": "ランキングを読み込み中...",
     "error": "ランキングの取得に失敗しました。",
     "anonymousVisitor": "通りすがりの開拓者（ニックネーム非公開）",
+    "backToMap": "地図に戻る",
+    "showMore": "さらに表示",
+    "tabs": {
+      "visitors": "開拓者",
+      "locations": "場所"
+    },
     "locations": {
       "title": "訪問者が多い場所",
       "unit": "人",
       "visited": "訪問済",
-      "openSeichiMap": "聖地マップ",
-      "openGoogleMap": "Google Map",
       "attribution": "住所情報：国土地理院（逆ジオコーダー・市区町村データ）",
       "empty": "訪問記録のある場所はまだありません。"
     },
@@ -1801,6 +1827,7 @@
       "title": "訪問数が多い開拓者",
       "nicknameNotice": "ニックネームをランキングに公開設定している方のみ表示しています",
       "unit": "件",
+      "selfRank": "あなた: {rank}位",
       "empty": "訪問記録はまだありません。"
     }
   },

@@ -92,15 +92,15 @@ describe("loadSeichiMapLocationVisitorSummaries", () => {
 
   it("開拓者ランキングをニックネーム付きで上位100件に限定する", async () => {
     queryRaw.mockResolvedValue([
-      { nickname: "開拓者A", visitCount: 12n },
-      { nickname: null, visitCount: 8n },
+      { userId: "user-a", nickname: "開拓者A", visitCount: 12n },
+      { userId: "user-b", nickname: null, visitCount: 8n },
     ]);
 
     await expect(
       loadSeichiMapVisitorRanking(["location-a", "location-b", "location-a"]),
     ).resolves.toEqual([
-      { nickname: "開拓者A", visitCount: 12 },
-      { nickname: null, visitCount: 8 },
+      { userId: "user-a", nickname: "開拓者A", visitCount: 12 },
+      { userId: "user-b", nickname: null, visitCount: 8 },
     ]);
 
     const query = queryRaw.mock.calls[0][0] as {

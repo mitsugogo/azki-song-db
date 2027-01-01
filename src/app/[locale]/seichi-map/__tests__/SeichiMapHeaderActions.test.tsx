@@ -89,7 +89,6 @@ describe("SeichiMapHeaderActions", () => {
         onOpenSettings={vi.fn()}
         onOpenShare={vi.fn()}
         showNicknamePrompt
-        userCount={null}
       />,
     );
 
@@ -98,7 +97,7 @@ describe("SeichiMapHeaderActions", () => {
     );
   });
 
-  it("自分のマップではBadge、ランキング、共有、設定の順に表示する", () => {
+  it("自分のマップではランキング、共有、設定の順にアイコンだけで表示する", () => {
     const onOpenSettings = vi.fn();
     const onOpenShare = vi.fn();
     const { container } = render(
@@ -106,7 +105,6 @@ describe("SeichiMapHeaderActions", () => {
         isSharedView={false}
         onOpenSettings={onOpenSettings}
         onOpenShare={onOpenShare}
-        userCount={12}
       />,
     );
 
@@ -115,22 +113,21 @@ describe("SeichiMapHeaderActions", () => {
 
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
     expect(onOpenShare).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("usage.userCount")).toBeVisible();
     const rankingLink = screen.getByRole("link", { name: "ranking.open" });
     expect(rankingLink).toHaveAttribute("href", "/seichi-map/ranking");
     expect(Array.from(container.firstElementChild?.children ?? [])).toEqual([
-      screen.getByText("usage.userCount"),
       rankingLink,
       screen.getByRole("button", { name: "share.open" }),
       screen.getByRole("button", { name: "profile.open" }),
     ]);
-    expect(rankingLink).toHaveTextContent("ranking.open");
-    expect(
+    // 操作は名前（aria-label）だけで、文字は出さない
+    for (const control of [
+      rankingLink,
       screen.getByRole("button", { name: "share.open" }),
-    ).not.toHaveTextContent("share.open");
-    expect(
       screen.getByRole("button", { name: "profile.open" }),
-    ).not.toHaveTextContent("profile.open");
+    ]) {
+      expect(control).toHaveTextContent("");
+    }
   });
 
   it("共有マップでは編集操作を隠してランキングだけを残す", () => {
@@ -139,7 +136,6 @@ describe("SeichiMapHeaderActions", () => {
         isSharedView
         onOpenSettings={vi.fn()}
         onOpenShare={vi.fn()}
-        userCount={null}
       />,
     );
 
