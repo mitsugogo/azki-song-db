@@ -909,6 +909,7 @@
         "artTrack": "アートトラック",
         "videoPlaceholder": "動画なし",
         "performanceInfo": "{title}の公演情報",
+
         "overLimit": "現在のお題は最大{count}曲です。選曲をリセットして選び直してください。",
         "songCount": "最大選曲数",
         "countOption": "最大{count}曲",
@@ -1624,11 +1625,6 @@
     "admin": {
       "toggle": "管理ツール"
     },
-    "view": {
-      "map": "地図",
-      "list": "一覧",
-      "backToMap": "地図に戻る"
-    },
     "usage": {
       "userCount": "{count}人が利用中"
     },
@@ -1747,6 +1743,10 @@
       "inItinerary": "旅程に追加済み",
       "recordVisit": "訪問を記録",
       "recordWithDetails": "日付・メモ付きで記録",
+      "viewPost": "投稿を見る",
+      "viewPostOnX": "Xの投稿を見る",
+      "openLink": "リンクを開く",
+      "addPostLink": "投稿のリンクを追加",
       "editVisit": "訪問を編集",
       "deleteVisited": "訪問済を削除"
     },

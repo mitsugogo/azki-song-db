@@ -144,3 +144,11 @@
   );
   color: var(--mantine-color-text);
 }
+
+/* 行の右端に重ねる、訪問記録のリンク（X の投稿など）を開くボタン。行そのものを押す操作とは分ける */
+.rowLink {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 4px;
+  margin-block: auto;
+}

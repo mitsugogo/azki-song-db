@@ -190,6 +190,28 @@ export const groupReleaseVariants = (songs: Song[]): ReleaseVariantGroup[] => {
     .map(({ firstIndex: _firstIndex, ...group }) => group);
 };
 
+/** 希望する種類があればそれを、なければ通常の優先順（MV → アニAZ → アートトラック …）で選ぶ。 */
+export const choosePreferredReleaseVariant = (
+  variants: Song[],
+  preferredKind: ReleaseVariantKind | null,
+) => {
+  const sortedVariants = sortReleaseVariants(variants);
+  return (
+    sortedVariants.find(
+      (variant) => getReleaseVariantKind(variant) === preferredKind,
+    ) ?? sortedVariants[0]
+  );
+};
+
+/** リリース版をまとめた一覧の並びで、1曲につき1つ、実際に再生する版を並べる。 */
+export const getReleasePlaybackQueue = (
+  songs: Song[],
+  preferredKind: ReleaseVariantKind | null,
+) =>
+  groupReleaseVariants(songs).map((group) =>
+    choosePreferredReleaseVariant(group.variants, preferredKind),
+  );
+
 export const getArtTrackVideoIdsHiddenWhenMusicVideoExists = (songs: Song[]) =>
   new Set(
     groupReleaseVariants(songs)

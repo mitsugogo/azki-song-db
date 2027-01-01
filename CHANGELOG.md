@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.57.0](https://github.com/mitsugogo/azki-song-db/compare/v2.56.1...v2.57.0) (2027-01-01)
+
+### Features
+
+* 聖地マップのUIの見直しを先行して取り込む ([b9f0b1c](https://github.com/mitsugogo/azki-song-db/commit/b9f0b1cbe2e3027a81fe501c997a54c613441180)), references [#556](https://github.com/mitsugogo/azki-song-db/issues/556)
+* 聖地マップの訪問済の操作欄から投稿のリンクを付けられるようにする ([314e309](https://github.com/mitsugogo/azki-song-db/commit/314e3095dc8a7b74476072455526b96b2c3bcbaf))
+* 聖地マップの訪問記録から X の投稿を開くボタンを付ける ([3a0bf1f](https://github.com/mitsugogo/azki-song-db/commit/3a0bf1f9b297189da3394d65bbefe4a1162ef227))
+
+### Bug Fixes
+
+* スマホの曲リストでスクロールが二重になる問題を直す ([83135c1](https://github.com/mitsugogo/azki-song-db/commit/83135c10a5087a0229c62f87b9cf03eaf96d1bd4))
+* 再生中の曲が曲リストの画面外に隠れる問題を直す ([55d7c28](https://github.com/mitsugogo/azki-song-db/commit/55d7c2815cc9da3eaf0ca84fb6030406a1ab5d94))
+
+## [2.56.1](https://github.com/mitsugogo/azki-song-db/compare/v2.56.0...v2.56.1) (2026-12-30)
+
+### Bug Fixes
+
+* vite・mysql2・semver・@tinyhttp/send の脆弱性を override で解消する ([660585f](https://github.com/mitsugogo/azki-song-db/commit/660585f8e115f84cf36a915cf026538909ab0f36))
+* オリ曲モードの次の曲を一覧の並びに合わせ、選んだ動画バージョンを優先する ([11a7efa](https://github.com/mitsugogo/azki-song-db/commit/11a7efa1365791cb9b0942a7f13ceb86b87a34a5))
+* 曲を指定したモードのURLで先頭の曲に置き換わらないようにする ([44fd4a3](https://github.com/mitsugogo/azki-song-db/commit/44fd4a3dc2eef5fc61417ae0fd26f0c7dfec48ee))
+* 通常検索と除外検索で楽曲タグも対象にする ([f889c3a](https://github.com/mitsugogo/azki-song-db/commit/f889c3a9e1867b49ce5aec235df69c6d4df76fa3)), references [#589](https://github.com/mitsugogo/azki-song-db/issues/589)
+
 ## [2.56.0](https://github.com/mitsugogo/azki-song-db/compare/v2.55.2...v2.56.0) (2026-12-25)
 
 ### Features

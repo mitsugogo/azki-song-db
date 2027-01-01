@@ -1630,11 +1630,6 @@
     "admin": {
       "toggle": "Admin tools"
     },
-    "view": {
-      "map": "Map",
-      "list": "List",
-      "backToMap": "Back to map"
-    },
     "usage": {
       "userCount": "{count} people using the map"
     },
@@ -1753,6 +1748,10 @@
       "inItinerary": "Added to itinerary",
       "recordVisit": "Record visit",
       "recordWithDetails": "Record with date & note",
+      "viewPost": "View post",
+      "viewPostOnX": "View post on X",
+      "openLink": "Open link",
+      "addPostLink": "Add post link",
       "editVisit": "Edit visit",
       "deleteVisited": "Delete visited status"
     },

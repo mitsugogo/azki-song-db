@@ -108,9 +108,15 @@ const useSearch = (allSongs: Song[], options?: UseSearchOptions) => {
   const syncUrl = options?.syncUrl ?? true;
   const urlUpdateMode = options?.urlUpdateMode ?? "replace";
   const locale = useLocale();
+  const searchParams = useSearchParams();
 
   // 通常検索
-  const [searchTerm, setSearchTerm] = useState("");
+  // URL の q は最初の描画から反映する。effect で後から入れると、ハイドレーション直後は
+  // 楽曲データの反映より遅れることがあり、曲を選んだあとにモードが切り替わったと
+  // 扱われて、URL で指定した曲がモードの先頭曲に置き換わる。
+  const [searchTerm, setSearchTerm] = useState(
+    () => searchParams?.get("q") ?? "",
+  );
   const [debouncedSearchTerm] = useDebouncedValue(searchTerm, 300);
   const searchTokens = useMemo(
     () =>
@@ -124,7 +130,6 @@ const useSearch = (allSongs: Song[], options?: UseSearchOptions) => {
   // プレイリスト
   const { decodePlaylistUrlParam } = usePlaylists();
 
-  const searchParams = useSearchParams();
   const isSyncingFromUrl = useRef(false);
   const previousUrlSyncState = useRef<{ q: string; playlist: string } | null>(
     null,
@@ -320,7 +325,7 @@ const useSearch = (allSongs: Song[], options?: UseSearchOptions) => {
             .map((sing) => sing.trim())
             .some((sing) => equalsOrIncludes(sing, word)) ||
           someEqualsOrIncludes(song.sing_aliases ?? [], word) ||
-          song.tags
+          [...song.tags, ...(song.song_tags ?? [])]
             .join(",")
             .toLowerCase()
             .split(",")
