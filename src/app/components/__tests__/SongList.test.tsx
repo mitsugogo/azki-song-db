@@ -40,8 +40,10 @@ const mockVirtualizer = {
   measureElement: vi.fn(),
 };
 
+const useVirtualizerMock = vi.fn((_options: any) => mockVirtualizer);
+
 vi.mock("@tanstack/react-virtual", () => ({
-  useVirtualizer: () => mockVirtualizer,
+  useVirtualizer: (options: any) => useVirtualizerMock(options),
 }));
 
 vi.mock("../SongListItem", () => {
@@ -224,6 +226,21 @@ describe("SongsList", () => {
       expect(scrollArea).toHaveClass("h-full");
       expect(scrollArea).not.toHaveClass("overflow-y-auto");
       expect(scrollArea).not.toHaveAttribute("data-viewport-height");
+    },
+  );
+
+  it.each([
+    { width: 500, rowHeight: 63, gap: 8 },
+    { width: 1280, rowHeight: 220, gap: 0 },
+  ])(
+    "estimates rows as $rowHeight px with a $gap px gap at $width px",
+    ({ width, rowHeight, gap }) => {
+      window.innerWidth = width;
+      renderSongList([createSong({ title: "Song" })]);
+
+      const options = useVirtualizerMock.mock.lastCall?.[0];
+      expect(options.estimateSize(0)).toBe(rowHeight);
+      expect(options.gap).toBe(gap);
     },
   );
 

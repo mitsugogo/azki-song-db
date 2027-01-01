@@ -46,6 +46,11 @@ export const areSongsEqual = (
   );
 };
 
+// 1列表示の行の高さと行間（ul の gap-2）。1列表示では行を実測しないため、
+// 実際の高さとずれると、末尾近くの曲へスクロールしたときに画面の外へ隠れる
+const SINGLE_COLUMN_ROW_HEIGHT = 63;
+const SINGLE_COLUMN_ROW_GAP = 8;
+
 const SongsList = ({
   songs,
   currentSong,
@@ -92,7 +97,8 @@ const SongsList = ({
   const virtualizer = useVirtualizer({
     count: rowCount, // 行の総数
     getScrollElement: () => parentRef.current,
-    estimateSize: () => (colCount == 1 ? 61 : 220), // Gridアイテムの高さ
+    estimateSize: () => (colCount == 1 ? SINGLE_COLUMN_ROW_HEIGHT : 220), // Gridアイテムの高さ
+    gap: colCount == 1 ? SINGLE_COLUMN_ROW_GAP : 0,
     overscan: 4,
   });
 
