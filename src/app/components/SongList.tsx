@@ -46,6 +46,11 @@ export const areSongsEqual = (
   );
 };
 
+// 1列表示の行の高さと行間（ul の gap-2）。1列表示では行を実測しないため、
+// 実際の高さとずれると、末尾近くの曲へスクロールしたときに画面の外へ隠れる
+const SINGLE_COLUMN_ROW_HEIGHT = 63;
+const SINGLE_COLUMN_ROW_GAP = 8;
+
 const SongsList = ({
   songs,
   currentSong,
@@ -92,7 +97,8 @@ const SongsList = ({
   const virtualizer = useVirtualizer({
     count: rowCount, // 行の総数
     getScrollElement: () => parentRef.current,
-    estimateSize: () => (colCount == 1 ? 61 : 220), // Gridアイテムの高さ
+    estimateSize: () => (colCount == 1 ? SINGLE_COLUMN_ROW_HEIGHT : 220), // Gridアイテムの高さ
+    gap: colCount == 1 ? SINGLE_COLUMN_ROW_GAP : 0,
     overscan: 4,
   });
 
@@ -300,9 +306,6 @@ const SongsList = ({
     ? "flex w-full h-full overflow-hidden items-stretch bg-white dark:bg-gray-900"
     : "flex w-full h-full overflow-hidden items-stretch";
 
-  const overlayScrollStyle = isInOverlay
-    ? { height: "calc(90vh - 88px)", contain: "strict" }
-    : { contain: "strict" };
   const showYearPager = songs.length > 15 && !isPlaylistMode;
 
   return (
@@ -311,9 +314,10 @@ const SongsList = ({
         <ScrollArea
           viewportRef={parentRef}
           id="song-list-scrollbar"
-          className="h-full overflow-y-auto focus:outline-0 grow self-stretch"
+          className="h-full focus:outline-0 grow self-stretch"
           viewportProps={{
-            style: overlayScrollStyle,
+            // 高さは親要素に合わせる。固定値にすると親からはみ出し、外側もスクロールしてしまう
+            style: { contain: "strict" },
           }}
           style={{
             contain: "strict",
