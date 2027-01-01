@@ -9,6 +9,7 @@ import {
   loadSeichiMapVisitorRanking,
   SEICHI_MAP_RANKING_LIMIT,
 } from "@/app/lib/seichiMapVisitedSheet";
+import { getOptionalServerSession } from "@/app/lib/authSession";
 import { NextResponse } from "next/server";
 import { loadSeichiMapIdentityRegistry } from "@/app/lib/server/seichiMapIdentityRegistry";
 
@@ -95,8 +96,21 @@ export async function GET() {
       uniqueVisitorCount: location.uniqueVisitorCount,
     }));
 
+    // 自分の行を強調するための印。セッションが取れなくてもランキングは返す。
+    const selfUserId = await getOptionalServerSession()
+      .then((session) => session?.user?.id ?? null)
+      .catch(() => null);
+
     return NextResponse.json(
-      { locations, visitors },
+      {
+        locations,
+        // userId は自分の行の照合にだけ使い、レスポンスには含めない。
+        visitors: visitors.map(({ userId, nickname, visitCount }) => ({
+          nickname,
+          visitCount,
+          isSelf: selfUserId !== null && userId === selfUserId,
+        })),
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

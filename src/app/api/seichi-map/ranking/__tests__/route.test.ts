@@ -5,7 +5,9 @@ const {
   loadVisitorRankingMock,
   loadAdministrativeAreaMock,
   parseSeichiMapKmlMock,
+  getSessionMock,
 } = vi.hoisted(() => ({
+  getSessionMock: vi.fn(),
   loadLocationRankingMock: vi.fn(),
   loadVisitorRankingMock: vi.fn(),
   loadAdministrativeAreaMock: vi.fn(),
@@ -31,6 +33,10 @@ vi.mock("@/app/lib/seichiMapVisitedSheet", () => ({
   loadSeichiMapVisitorRanking: loadVisitorRankingMock,
 }));
 
+vi.mock("@/app/lib/authSession", () => ({
+  getOptionalServerSession: getSessionMock,
+}));
+
 vi.mock("@/app/lib/server/seichiMapIdentityRegistry", () => ({
   loadSeichiMapIdentityRegistry: vi.fn(),
 }));
@@ -43,6 +49,7 @@ describe("seichi-map ranking route", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
+    getSessionMock.mockResolvedValue(null);
     vi.mocked(loadSeichiMapIdentityRegistry).mockResolvedValue({
       identities: [],
       version: 1,
@@ -54,8 +61,8 @@ describe("seichi-map ranking route", () => {
       { locationId: "aaaaaaaaaaaaaaaa", uniqueVisitorCount: 2 },
     ]);
     loadVisitorRankingMock.mockResolvedValue([
-      { nickname: "開拓者A", visitCount: 8 },
-      { nickname: null, visitCount: 5 },
+      { userId: "user-secret-a", nickname: "開拓者A", visitCount: 8 },
+      { userId: "user-secret-b", nickname: null, visitCount: 5 },
     ]);
     loadAdministrativeAreaMock.mockImplementation(
       ({ latitude }: { latitude: number }) =>
@@ -97,17 +104,42 @@ describe("seichi-map ranking route", () => {
         },
       ],
       visitors: [
-        { nickname: "開拓者A", visitCount: 8 },
-        { nickname: null, visitCount: 5 },
+        { nickname: "開拓者A", visitCount: 8, isSelf: false },
+        { nickname: null, visitCount: 5, isSelf: false },
       ],
     });
     expect(JSON.stringify(data)).not.toContain("userId");
+    expect(JSON.stringify(data)).not.toContain("user-secret");
     expect(JSON.stringify(data)).not.toContain("shareId");
     expect(JSON.stringify(data)).not.toContain("cccccccccccccccc");
     expect(loadVisitorRankingMock).toHaveBeenCalledWith([
       "aaaaaaaaaaaaaaaa",
       "bbbbbbbbbbbbbbbb",
     ]);
+  });
+
+  it("ログイン中の自分の行にだけ isSelf を付け、識別子は返さない", async () => {
+    getSessionMock.mockResolvedValue({ user: { id: "user-secret-b" } });
+
+    const data = await (await GET()).json();
+
+    expect(
+      data.visitors.map((visitor: { isSelf: boolean }) => visitor.isSelf),
+    ).toEqual([false, true]);
+    expect(JSON.stringify(data)).not.toContain("user-secret");
+  });
+
+  it("セッションの取得に失敗してもランキングは返す", async () => {
+    getSessionMock.mockRejectedValue(new Error("auth down"));
+
+    const response = await GET();
+
+    expect(response.status).toBe(200);
+    expect(
+      (await response.json()).visitors.every(
+        (visitor: { isSelf: boolean }) => !visitor.isSelf,
+      ),
+    ).toBe(true);
   });
 
   it("DBマッピングを地点一覧と同じようにランキングにも使う", async () => {

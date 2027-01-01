@@ -22,10 +22,9 @@ import {
   Breadcrumbs,
   Button,
   Center,
-  Checkbox,
   Divider,
-  Grid,
   Group,
+  Indicator,
   Loader,
   Modal,
   NavLink,
@@ -41,27 +40,29 @@ import {
   ThemeIcon,
   Title,
   Tooltip,
-  UnstyledButton,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
 import { HiChevronRight, HiHome } from "react-icons/hi";
+import { FaXTwitter } from "react-icons/fa6";
 import {
   FiAlertCircle,
+  FiArrowUp,
   FiCalendar,
   FiCheck,
-  FiChevronDown,
-  FiChevronUp,
+  FiCheckCircle,
+  FiCircle,
   FiCopy,
   FiEdit3,
   FiExternalLink,
   FiLayers,
   FiLogIn,
   FiMap,
-  FiMaximize,
   FiMapPin,
+  FiMaximize,
   FiMinimize,
   FiSearch,
   FiShare2,
-  FiTrash2,
 } from "react-icons/fi";
 import { DatePickerInput } from "@mantine/dates";
 import { Link } from "@/i18n/navigation";
@@ -80,9 +81,12 @@ import {
 import { parseXStatusDateFromUrl } from "../../lib/xStatus";
 import {
   formatStraightLineDistance,
+  getCompassDirection,
   getNearbyLocations,
   requestCurrentLocation as startCurrentLocationRequest,
+  shouldRefreshNearbyLocations,
   updateCurrentLocationControl,
+  watchCurrentLocation,
 } from "./currentLocation";
 import {
   getMapFullscreenMode,
@@ -132,7 +136,31 @@ import {
   toggleSeichiMapItineraryStop,
 } from "./itinerary";
 import { buildDokoAzPostUrl } from "./xShare";
+import { SeichiMapAdminTools } from "./SeichiMapAdminTools";
+import { SeichiMapBottomSheetHandle } from "./SeichiMapBottomSheetHandle";
+import { SeichiMapLayerDialog } from "./SeichiMapLayerDialog";
+import { SeichiMapVisitFilterMenu } from "./SeichiMapVisitFilterMenu";
+import type { SeichiMapSheetSnap } from "./sheetSnap";
+import classes from "./SeichiMapStage.module.css";
+import { deleteSeichiMapVisit, saveSeichiMapVisit } from "./visitApi";
+import {
+  filterSeichiMapLocationsByVisit,
+  readSeichiMapVisitFilter,
+  saveSeichiMapVisitFilter,
+  type SeichiMapVisitFilter,
+} from "./visitFilter";
+import {
+  createSeichiMapVisitPostLinkElement,
+  getSeichiMapVisitPostLink,
+} from "./visitPostLink";
 import { SeichiMapIdentityAdmin } from "./SeichiMapIdentityAdmin";
+import { SeichiMapSearchInput } from "./SeichiMapSearchInput";
+import { SeichiMapLoadMoreSentinel } from "./SeichiMapLoadMoreSentinel";
+import {
+  SeichiMapHoverTooltip,
+  type SeichiMapHoveredLocation,
+  type SeichiMapHoverTooltipHandle,
+} from "./SeichiMapHoverTooltip";
 
 const SeichiMapItinerary = dynamic(() =>
   import("./SeichiMapItinerary").then((module) => module.SeichiMapItinerary),
@@ -170,12 +198,6 @@ type ArchiveVideoMeta = {
   title: string;
   thumbnailUrl: string;
   streamDateLabel: string | null;
-};
-
-type HoveredLocation = {
-  name: string;
-  x: number;
-  y: number;
 };
 
 type YouTubeVideoInfo = {
@@ -252,6 +274,10 @@ type GoogleMapInstance = {
   getZoom: () => number | undefined;
   panTo: (latLng: { lat: number; lng: number }) => void;
   setZoom: (zoom: number) => void;
+  fitBounds: (
+    bounds: { north: number; south: number; east: number; west: number },
+    padding?: { top: number; right: number; bottom: number; left: number },
+  ) => void;
   addListener: (
     eventName: string,
     handler: (event?: GoogleMapMouseEvent) => void,
@@ -346,6 +372,11 @@ const LEAFLET_CURRENT_LOCATION_PANE = "seichi-current-location";
 const MIN_SHARED_MAP_ZOOM = 1;
 const MAX_SHARED_MAP_ZOOM = 21;
 const VISITED_PAGE_SIZE = 50;
+/**
+ * 地点の一覧で最初に描く件数と、スクロールで読み足す件数。
+ * 全件（1,600件以上）を描くと、ホバーや選択のたびのページの再描画が重くなるため
+ */
+const LOCATION_LIST_PAGE_SIZE = 80;
 const DEFAULT_GOOGLE_MAPS_MAP_ID = "DEMO_MAP_ID";
 const GOOGLE_MAPS_LOADER_VERSION = 3;
 const LAST_VISITED_DATE_STORAGE_KEY = "azki-seichi-map:last-visited-date";
@@ -539,6 +570,40 @@ const stripHtmlToLines = (value: string) => {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .trim();
+};
+
+const getDescriptionFirstLine = (description?: string | null) =>
+  description
+    ? (stripHtmlToLines(description)
+        .split(/\r?\n/)
+        .find((line) => line.trim()) ?? "")
+    : "";
+
+/** 説明の 1 行目から、地点ごとに変わるタイムスタンプと URL を除いたもの（配信の題名にあたる） */
+const getDescriptionSourceKey = (line: string) =>
+  line
+    .replace(urlPattern, "")
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * 一覧の行に出す説明（1 行目）。直前の行と同じ配信の説明なら出さない
+ * （同じ配信の地点はタイムスタンプ以外が同じで、毎行に出すと一覧が長くなるため）。
+ */
+const getRowDescription = (
+  item: Pick<LocationOption, "description">,
+  previous?: Pick<LocationOption, "description">,
+) => {
+  const line = getDescriptionFirstLine(item.description);
+  if (!line) return "";
+  const previousLine = getDescriptionFirstLine(previous?.description);
+  if (
+    previousLine &&
+    getDescriptionSourceKey(line) === getDescriptionSourceKey(previousLine)
+  )
+    return "";
+  return line;
 };
 
 const appendLinkedText = (container: HTMLElement, text: string) => {
@@ -765,13 +830,10 @@ const styleInfoWindowButton = (
   element.style.borderRadius = "6px";
   element.style.boxSizing = "border-box";
   element.style.display = "inline-flex";
-  element.style.fontSize = "13px";
   element.style.fontWeight = "600";
   element.style.gap = "6px";
-  element.style.height = "32px";
   element.style.justifyContent = "center";
   element.style.lineHeight = "1";
-  element.style.padding = "0 12px";
   element.style.textDecoration = "none";
   element.style.transition =
     "background-color 120ms ease, border-color 120ms ease";
@@ -799,6 +861,48 @@ const buildGoogleMapsSearchUrl = (location: LocationOption) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     `${location.latitude},${location.longitude}`,
   )}`;
+
+const DOKO_AZ_HASHTAG = "#どこAZ";
+
+/** X（旧 Twitter）のロゴ。ポップアップは DOM を直接組み立てるので、SVG も要素として作る。 */
+const createXLogoIconElement = (): SVGSVGElement => {
+  const svgNamespace = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(svgNamespace, "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("width", "14");
+  icon.setAttribute("height", "14");
+  icon.setAttribute("fill", "currentColor");
+  icon.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(svgNamespace, "path");
+  path.setAttribute(
+    "d",
+    "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z",
+  );
+  icon.appendChild(path);
+  return icon;
+};
+
+/** 鉛筆のアイコン（Feather の edit-2）。ポップアップ用に SVG を要素として作る。 */
+const createPencilIconElement = (): SVGSVGElement => {
+  const svgNamespace = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(svgNamespace, "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("width", "16");
+  icon.setAttribute("height", "16");
+  icon.setAttribute("fill", "none");
+  icon.setAttribute("stroke", "currentColor");
+  icon.setAttribute("stroke-width", "2");
+  icon.setAttribute("stroke-linecap", "round");
+  icon.setAttribute("stroke-linejoin", "round");
+  icon.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(svgNamespace, "path");
+  path.setAttribute(
+    "d",
+    "M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z",
+  );
+  icon.appendChild(path);
+  return icon;
+};
 
 const createLuCrownIconElement = (): SVGSVGElement => {
   const svgNamespace = "http://www.w3.org/2000/svg";
@@ -1258,6 +1362,12 @@ export default function SeichiMapCompleteClient({
   const datePickerLocale = locale === "ja" ? "ja" : "en";
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const stageTopRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  // 地図の枠の上端（ページ先頭からの距離）。lg 未満は画面の残りいっぱいを地図にするために使う
+  const [stageTop, setStageTop] = useState<number | null>(null);
+  // 地図の枠の上端から、main の下端（フッターの手前）までの高さ。PC は残りいっぱいを地図とパネルにする
+  const [stageRoom, setStageRoom] = useState<number | null>(null);
   const mapRef = useRef<GoogleMapInstance | null>(null);
   const leafletApiRef = useRef<typeof import("leaflet") | null>(null);
   const leafletMapRef = useRef<Leaflet.Map | null>(null);
@@ -1284,6 +1394,12 @@ export default function SeichiMapCompleteClient({
   const hoverTimerRef = useRef<number | null>(null);
   const isMapDraggingRef = useRef(false);
   const infoWindowRef = useRef<GoogleInfoWindow | null>(null);
+  // 地点のポップアップが開いているか。モーダルを閉じて選択だけが外れても、開いたままのポップアップの本文は消さない
+  const isLocationPopupOpenRef = useRef(false);
+
+  const quickRecordVisitRef = useRef<(location: LocationOption) => void>(
+    () => undefined,
+  );
   const [popupScrollContent, setPopupScrollContent] =
     useState<SeichiMapPopupScrollContent | null>(null);
   const getMarkerPresentationRef = useRef<
@@ -1297,9 +1413,9 @@ export default function SeichiMapCompleteClient({
     }),
   );
   const isSharedViewRef = useRef(false);
-  const openLocationInfoWindowRef = useRef<(location: LocationOption) => void>(
-    () => undefined,
-  );
+  const openLocationInfoWindowRef = useRef<
+    (location: LocationOption, options?: { keepSheet?: boolean }) => void
+  >(() => undefined);
   const selectedLocationIdRef = useRef<string | null>(null);
   const itineraryLocationIdsRef = useRef<ReadonlySet<string>>(new Set());
   const focusedInitialLocationIdRef = useRef<string | null>(null);
@@ -1328,10 +1444,19 @@ export default function SeichiMapCompleteClient({
   const [selectedVisitedId, setSelectedVisitedId] = useState<string | null>(
     null,
   );
-  const [hoveredLocation, setHoveredLocation] =
-    useState<HoveredLocation | null>(null);
+  // ピンのホバー表示はページの state にせず、表示部品に直接伝える（ページ全体を描き直さない）
+  const hoverTooltipRef = useRef<SeichiMapHoverTooltipHandle | null>(null);
+  const setHoveredLocation = useCallback(
+    (location: SeichiMapHoveredLocation | null) => {
+      hoverTooltipRef.current?.set(location);
+    },
+    [],
+  );
   const [locationSearchQuery, setLocationSearchQuery] = useState("");
   const [visitedSearchQuery, setVisitedSearchQuery] = useState("");
+  const [visibleLocationCount, setVisibleLocationCount] = useState(
+    LOCATION_LIST_PAGE_SIZE,
+  );
   const [visibleVisitedCount, setVisibleVisitedCount] =
     useState(VISITED_PAGE_SIZE);
   const [hiddenLayerNames, setHiddenLayerNames] = useState<string[]>(() =>
@@ -1344,7 +1469,17 @@ export default function SeichiMapCompleteClient({
   const [profileInfo, setProfileInfo] = useState<ProfileInfo | null>(null);
   const [profileLookupCompleted, setProfileLookupCompleted] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
-  const [profileNickname, setProfileNickname] = useState("");
+  // ニックネーム入力欄の初期値。入力中の値は profileNicknameDraftRef に持ち、
+  // 1文字ごとにページ全体（地点の一覧を含む）を描き直さないようにする
+  const [profileNickname, setProfileNicknameState] = useState("");
+  const profileNicknameDraftRef = useRef("");
+  const setProfileNickname = useCallback((nickname: string) => {
+    profileNicknameDraftRef.current = nickname;
+    setProfileNicknameState(nickname);
+  }, []);
+  const updateProfileNicknameDraft = useCallback((nickname: string) => {
+    profileNicknameDraftRef.current = nickname;
+  }, []);
   const [nicknamePromptDismissed, setNicknamePromptDismissed] = useState(true);
   const [showNicknameInRanking, setShowNicknameInRanking] = useState(true);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -1364,16 +1499,27 @@ export default function SeichiMapCompleteClient({
   const [showModal, setShowModal] = useState(false);
   const [recordModalPortalTarget, setRecordModalPortalTarget] =
     useState<HTMLElement | null>(null);
-  const [isLayerSelectorOpen, setIsLayerSelectorOpen] = useState(false);
+  const isSmallScreen = useMediaQuery("(max-width: 48em)");
+  const [isLayerDialogOpen, setIsLayerDialogOpen] = useState(false);
+  const [sheetSnap, setSheetSnap] = useState<SeichiMapSheetSnap>("peek");
+  const [visitFilter, setVisitFilter] = useState<SeichiMapVisitFilter>("all");
   const [isMapProviderMenuOpen, setIsMapProviderMenuOpen] = useState(false);
   const [isIosMapDevice, setIsIosMapDevice] = useState<boolean | null>(null);
   const [isNativeMapFullscreen, setIsNativeMapFullscreen] = useState(false);
   const [isViewportMapFullscreen, setIsViewportMapFullscreen] = useState(false);
   const [listMode, setListMode] = useState<ListMode>("locations");
+  // 近所の聖地の一覧の基準にする位置。追跡中は一定距離動いたときだけ更新する
   const [currentPosition, setCurrentPosition] = useState<{
     latitude: number;
     longitude: number;
   } | null>(null);
+  // 地図の現在地マーカーの位置。追跡中は位置が変わるたびに更新する
+  const [currentMarkerPosition, setCurrentMarkerPosition] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  // 現在地を取り直したとき（タブの切り替え・現在地ボタン）だけ地図を現在地へ寄せる。追跡中の更新では寄せない
+  const centerOnCurrentPositionRef = useRef(false);
   const [nearbyLocationStatus, setNearbyLocationStatus] =
     useState<NearbyLocationStatus>("idle");
 
@@ -1414,6 +1560,49 @@ export default function SeichiMapCompleteClient({
     },
     [mapsKey],
   );
+
+  useEffect(() => {
+    const element = stageTopRef.current;
+    if (!element) return;
+    const measure = () => {
+      // 枠の上端は、上の領域の下端ではなく地図の枠そのものから測る（余白の折り返しを含めるため）
+      const stage = stageRef.current;
+      if (!stage) return;
+      // main がスクロールしていても、一番上までスクロールした状態の位置になるよう補正する
+      const scroller = stage.closest("main");
+      const next = Math.round(
+        stage.getBoundingClientRect().top +
+          window.scrollY +
+          (scroller?.scrollTop ?? 0),
+      );
+      setStageTop((current) => (current === next ? current : next));
+      if (scroller) {
+        // 画面の下端、main の下端、画面下に固定されたフッターの上端のうち、いちばん上にあるものまでが使える範囲
+        let bottom = Math.min(
+          window.innerHeight,
+          scroller.getBoundingClientRect().bottom,
+        );
+        const footer = document.querySelector("footer");
+        if (footer && getComputedStyle(footer).position === "fixed") {
+          const footerTop = footer.getBoundingClientRect().top;
+          if (footerTop > 0) bottom = Math.min(bottom, footerTop);
+        }
+        const room = Math.round(bottom - (next - window.scrollY));
+        setStageRoom((current) => (current === room ? current : room));
+      }
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    if (typeof ResizeObserver === "undefined") {
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer.disconnect();
+    };
+  }, []);
 
   const refreshMapViewport = useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -1523,9 +1712,6 @@ export default function SeichiMapCompleteClient({
   const progressTitle = isSharedView
     ? t("progress.sharedTitle", { nickname: sharedViewNickname })
     : t("progress.title");
-  const recordedListTitle = isSharedView
-    ? t("list.sharedRecordedTitle", { nickname: sharedViewNickname })
-    : t("list.recordedTitle");
   const uncategorizedLayerName = t("list.uncategorized");
 
   useEffect(() => {
@@ -1552,6 +1738,15 @@ export default function SeichiMapCompleteClient({
   }, [showNicknamePrompt]);
 
   useEffect(() => {
+    setVisitFilter(readSeichiMapVisitFilter(window.localStorage));
+  }, []);
+
+  const changeVisitFilter = useCallback((filter: SeichiMapVisitFilter) => {
+    setVisitFilter(filter);
+    saveSeichiMapVisitFilter(window.localStorage, filter);
+  }, []);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem(
         HIDDEN_LAYERS_STORAGE_KEY,
@@ -1573,7 +1768,6 @@ export default function SeichiMapCompleteClient({
 
   const addLocationToItinerary = useCallback((locationId: string) => {
     setItinerary((current) => addSeichiMapItineraryStop(current, locationId));
-    setIsLayerSelectorOpen(false);
     setListMode("itinerary");
   }, []);
 
@@ -1728,10 +1922,26 @@ export default function SeichiMapCompleteClient({
     );
   }, [hiddenLayerNameSet, locations, uncategorizedLayerName]);
 
+  // 訪問状況の絞り込みは、見られる状態（自分のログイン済み・共有マップ）のときだけ効かせる
+  const effectiveVisitFilter: SeichiMapVisitFilter = canViewVisitedList
+    ? visitFilter
+    : "all";
+
+  // 地図・一覧・近隣に出す地点。進捗率（completion）は絞り込み前の visibleLocations で数える
+  const mapLocations = useMemo(
+    () =>
+      filterSeichiMapLocationsByVisit(
+        visibleLocations,
+        isLocationVisited,
+        effectiveVisitFilter,
+      ),
+    [effectiveVisitFilter, isLocationVisited, visibleLocations],
+  );
+
   const nearbyLocations = useMemo(() => {
     if (!currentPosition) return [];
-    return getNearbyLocations(currentPosition, visibleLocations);
-  }, [currentPosition, visibleLocations]);
+    return getNearbyLocations(currentPosition, mapLocations);
+  }, [currentPosition, mapLocations]);
 
   const completion = useMemo(() => {
     if (visibleLocations.length === 0) {
@@ -1791,14 +2001,14 @@ export default function SeichiMapCompleteClient({
 
   const filteredLocations = useMemo(() => {
     const query = normalizeSearchText(locationSearchQuery.trim());
-    if (!query) return visibleLocations;
+    if (!query) return mapLocations;
 
-    return visibleLocations.filter((item) => {
+    return mapLocations.filter((item) => {
       return normalizeSearchText(
         `${item.name} ${item.folder} ${stripHtmlToLines(item.description)}`,
       ).includes(query);
     });
-  }, [locationSearchQuery, visibleLocations]);
+  }, [locationSearchQuery, mapLocations]);
 
   const groupedLocations = useMemo(() => {
     const groups: Record<string, LocationOption[]> = {};
@@ -1812,6 +2022,31 @@ export default function SeichiMapCompleteClient({
     });
     return groups;
   }, [filteredLocations, htmlLocale, uncategorizedLayerName]);
+
+  // 検索語や絞り込みを変えたら、一覧の先頭から描き直す。
+  // 訪問を記録しただけ（一覧の中身がわずかに変わる）ではスクロール位置を保つため、件数は戻さない
+  useEffect(() => {
+    setVisibleLocationCount(LOCATION_LIST_PAGE_SIZE);
+  }, [effectiveVisitFilter, hiddenLayerNames, locationSearchQuery]);
+
+  // 一覧に描く分だけをレイヤー順に切り出す。レイヤーの見出しの件数は全件で数える
+  const renderedLocationGroups = useMemo(() => {
+    let remaining = visibleLocationCount;
+    const groups: { folder: string; items: LocationOption[] }[] = [];
+    for (const folder of Object.keys(groupedLocations).sort((a, b) =>
+      a.localeCompare(b, htmlLocale),
+    )) {
+      if (remaining <= 0) break;
+      const items = groupedLocations[folder].slice(0, remaining);
+      remaining -= items.length;
+      groups.push({ folder, items });
+    }
+    return groups;
+  }, [groupedLocations, htmlLocale, visibleLocationCount]);
+  const hasMoreLocations = filteredLocations.length > visibleLocationCount;
+  const showMoreLocations = useCallback(() => {
+    setVisibleLocationCount((count) => count + LOCATION_LIST_PAGE_SIZE);
+  }, []);
 
   const filteredVisited = useMemo(() => {
     const query = normalizeSearchText(visitedSearchQuery.trim());
@@ -1848,9 +2083,24 @@ export default function SeichiMapCompleteClient({
     visitedSearchQuery,
   ]);
 
-  const visibleVisited = useMemo(() => {
-    return filteredVisited.slice(0, visibleVisitedCount);
-  }, [filteredVisited, visibleVisitedCount]);
+  // 訪問済みの一覧は訪問日ごとにまとめる（並び順はそのまま、続けて同じ日のものを 1 つの見出しにする）
+  const visibleVisitedGroups = useMemo(() => {
+    const groups: { date: string; items: VisitedItem[] }[] = [];
+    for (const item of filteredVisited.slice(0, visibleVisitedCount)) {
+      const date = new Date(item.visitedAt).toLocaleDateString(htmlLocale);
+      const last = groups[groups.length - 1];
+      if (last?.date === date) {
+        last.items.push(item);
+      } else {
+        groups.push({ date, items: [item] });
+      }
+    }
+    return groups;
+  }, [filteredVisited, htmlLocale, visibleVisitedCount]);
+
+  const showMoreVisited = useCallback(() => {
+    setVisibleVisitedCount((current) => current + VISITED_PAGE_SIZE);
+  }, []);
 
   const selectedLocation = useMemo(() => {
     return locations.find((location) => location.id === selectedLocationId);
@@ -1947,7 +2197,7 @@ export default function SeichiMapCompleteClient({
     } catch (error) {
       console.error(error);
     }
-  }, [isSharedView, isSignedIn]);
+  }, [isSharedView, isSignedIn, setProfileNickname]);
 
   useEffect(() => {
     void loadAccountSettings();
@@ -2079,10 +2329,13 @@ export default function SeichiMapCompleteClient({
           unavailable: t("currentLocation.unavailable"),
         },
         onSuccess: (coords) => {
-          setCurrentPosition({
+          const position = {
             latitude: coords.latitude,
             longitude: coords.longitude,
-          });
+          };
+          centerOnCurrentPositionRef.current = true;
+          setCurrentPosition(position);
+          setCurrentMarkerPosition(position);
           setNearbyLocationStatus("ready");
           setListMode("nearby");
         },
@@ -2160,6 +2413,7 @@ export default function SeichiMapCompleteClient({
           infoWindowRef.current = new InfoWindow();
           infoWindowCloseClickListenerRef.current =
             infoWindowRef.current.addListener?.("closeclick", () => {
+              isLocationPopupOpenRef.current = false;
               setSelectedLocationId(null);
             }) ?? null;
           mapOverlayRef.current = createSeichiCanvasOverlay({
@@ -2380,6 +2634,7 @@ export default function SeichiMapCompleteClient({
           if (leafletPopupRef.current !== event.popup) return;
 
           leafletPopupRef.current = null;
+          isLocationPopupOpenRef.current = false;
           setSelectedLocationId(null);
         });
         setMapReady(true);
@@ -2411,11 +2666,11 @@ export default function SeichiMapCompleteClient({
     if (isLeafletMapProvider(mapProvider)) {
       const map = leafletMapRef.current;
       const leaflet = leafletApiRef.current;
-      if (!currentPosition || !mapReady || !map || !leaflet) return;
+      if (!currentMarkerPosition || !mapReady || !map || !leaflet) return;
 
       const position: Leaflet.LatLngExpression = [
-        currentPosition.latitude,
-        currentPosition.longitude,
+        currentMarkerPosition.latitude,
+        currentMarkerPosition.longitude,
       ];
       if (leafletCurrentLocationMarkerRef.current) {
         leafletCurrentLocationMarkerRef.current.setLatLng(position);
@@ -2432,17 +2687,21 @@ export default function SeichiMapCompleteClient({
           .bindTooltip(t("currentLocation.markerTitle"))
           .addTo(map);
       }
-      map.setView(position, CURRENT_LOCATION_MAP_ZOOM);
+      if (centerOnCurrentPositionRef.current) {
+        centerOnCurrentPositionRef.current = false;
+        map.setView(position, CURRENT_LOCATION_MAP_ZOOM);
+      }
       return;
     }
 
     const currentMap = mapRef.current;
     const markerLibrary = currentLocationMarkerLibraryRef.current;
-    if (!currentPosition || !mapReady || !currentMap || !markerLibrary) return;
+    if (!currentMarkerPosition || !mapReady || !currentMap || !markerLibrary)
+      return;
 
     const position = {
-      lat: currentPosition.latitude,
-      lng: currentPosition.longitude,
+      lat: currentMarkerPosition.latitude,
+      lng: currentMarkerPosition.longitude,
     };
     if (currentLocationMarkerRef.current) {
       currentLocationMarkerRef.current.position = position;
@@ -2458,9 +2717,39 @@ export default function SeichiMapCompleteClient({
         });
     }
 
-    currentMap.panTo(position);
-    currentMap.setZoom(CURRENT_LOCATION_MAP_ZOOM);
-  }, [currentPosition, mapProvider, mapReady, t]);
+    if (centerOnCurrentPositionRef.current) {
+      centerOnCurrentPositionRef.current = false;
+      currentMap.panTo(position);
+      currentMap.setZoom(CURRENT_LOCATION_MAP_ZOOM);
+    }
+  }, [currentMarkerPosition, mapProvider, mapReady, t]);
+
+  // 近所の聖地を開いている間は現在地を追いかける。画面が裏に回ったら止めて電池を節約する
+  const [isPageVisible, setIsPageVisible] = useState(true);
+  useEffect(() => {
+    const update = () =>
+      setIsPageVisible(document.visibilityState !== "hidden");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  const isTrackingCurrentLocation =
+    listMode === "nearby" && nearbyLocationStatus === "ready" && isPageVisible;
+  useEffect(() => {
+    if (!isTrackingCurrentLocation || !navigator.geolocation?.watchPosition)
+      return;
+    return watchCurrentLocation({
+      geolocation: navigator.geolocation,
+      onPosition: ({ latitude, longitude }) => {
+        const next = { latitude, longitude };
+        setCurrentMarkerPosition(next);
+        setCurrentPosition((previous) =>
+          shouldRefreshNearbyLocations(previous, next) ? next : previous,
+        );
+      },
+    });
+  }, [isTrackingCurrentLocation]);
 
   useEffect(() => {
     const mapElement = mapElementRef.current;
@@ -2516,6 +2805,25 @@ export default function SeichiMapCompleteClient({
     [],
   );
 
+  const upsertVisitedItem = useCallback((savedItem: VisitedItem) => {
+    setVisited((current) => {
+      const nextItems = current.filter((item) => {
+        if (item.id === savedItem.id) return false;
+        if (savedItem.locationId && item.locationId === savedItem.locationId) {
+          return false;
+        }
+        return !(
+          !savedItem.locationId &&
+          !item.locationId &&
+          item.locationName === savedItem.locationName
+        );
+      });
+      return [savedItem, ...nextItems].sort((a, b) =>
+        a.visitedAt < b.visitedAt ? 1 : -1,
+      );
+    });
+  }, []);
+
   const deleteVisited = useCallback(
     async (visitedId: string) => {
       if (!confirm(t("confirm.deleteVisited"))) {
@@ -2536,7 +2844,9 @@ export default function SeichiMapCompleteClient({
         setVisited((current) =>
           current.filter((item) => item.id !== visitedId),
         );
+        isLocationPopupOpenRef.current = false;
         infoWindowRef.current?.close?.();
+        leafletMapRef.current?.closePopup();
         mapOverlayRef.current?.draw();
       } catch (error) {
         console.error(error);
@@ -2643,9 +2953,24 @@ export default function SeichiMapCompleteClient({
         visitedStatus.style.fontWeight = "700";
         visitedStatus.style.marginTop = "10px";
         visitedStatus.style.paddingTop = "8px";
-        visitedStatus.textContent = visitedDateLabel
+        visitedStatus.className = "seichi-map-popup__visited";
+        const visitedLabel = document.createElement("span");
+        visitedLabel.textContent = visitedDateLabel
           ? t("popup.visitedAt", { date: visitedDateLabel })
           : t("popup.visited");
+        visitedStatus.appendChild(visitedLabel);
+        const postLink = getSeichiMapVisitPostLink(visitedItem.url);
+        if (postLink) {
+          visitedStatus.appendChild(
+            createSeichiMapVisitPostLinkElement(postLink, {
+              text: postLink.isX ? t("popup.viewPost") : t("popup.openLink"),
+              accessibleLabel: postLink.isX
+                ? t("popup.viewPostOnX")
+                : t("popup.openLink"),
+              icon: postLink.isX ? createXLogoIconElement() : undefined,
+            }),
+          );
+        }
         body.appendChild(visitedStatus);
       }
 
@@ -2767,22 +3092,55 @@ export default function SeichiMapCompleteClient({
 
       const actions = document.createElement("div");
       actions.className = "seichi-map-popup__actions";
+      const primaryRow = document.createElement("div");
+      primaryRow.className = "seichi-map-primary-actions";
+      const secondaryRow = document.createElement("div");
+      secondaryRow.className = "seichi-map-popup__secondary";
 
-      const mapsLink = document.createElement("a");
-      mapsLink.href = buildGoogleMapsSearchUrl(location);
-      mapsLink.target = "_blank";
-      mapsLink.rel = "noopener noreferrer";
-      mapsLink.textContent = t("popup.googleMaps");
-      styleInfoWindowButton(mapsLink, "outline");
-      actions.appendChild(mapsLink);
-
-      const xPostLink = document.createElement("a");
-      xPostLink.href = buildDokoAzPostUrl(location.name);
-      xPostLink.target = "_blank";
-      xPostLink.rel = "noopener noreferrer";
-      xPostLink.textContent = t("popup.postDokoAz");
-      styleInfoWindowButton(xPostLink, "outline");
-      actions.appendChild(xPostLink);
+      if (!isSharedView) {
+        const recordButton = document.createElement("button");
+        recordButton.type = "button";
+        recordButton.textContent = visitedItem
+          ? t("popup.editVisit")
+          : t("popup.recordVisit");
+        recordButton.style.cursor = "pointer";
+        recordButton.style.flexGrow = "1";
+        styleInfoWindowButton(recordButton, visitedItem ? "light" : "filled");
+        recordButton.addEventListener("click", () => {
+          if (visitedItem) {
+            recordLocationVisit(location, visitedItem);
+            return;
+          }
+          quickRecordVisitRef.current(location);
+        });
+        if (visitedItem) {
+          primaryRow.appendChild(recordButton);
+        } else {
+          // 「訪問を記録」（一発記録）と、日付・メモ付きで記録する鉛筆を1つのボタンのようにつなげる
+          recordButton.style.borderRadius = "6px 0 0 6px";
+          const detailsButton = document.createElement("button");
+          detailsButton.type = "button";
+          detailsButton.className = "seichi-map-primary-actions__details";
+          detailsButton.setAttribute(
+            "aria-label",
+            t("popup.recordWithDetails"),
+          );
+          detailsButton.title = t("popup.recordWithDetails");
+          detailsButton.style.cursor = "pointer";
+          styleInfoWindowButton(detailsButton, "filled");
+          detailsButton.style.borderRadius = "0 6px 6px 0";
+          detailsButton.style.borderInlineStart =
+            "1px solid rgba(255, 255, 255, 0.45)";
+          detailsButton.appendChild(createPencilIconElement());
+          detailsButton.addEventListener("click", () => {
+            recordLocationVisit(location);
+          });
+          const split = document.createElement("div");
+          split.className = "seichi-map-popup__split";
+          split.append(recordButton, detailsButton);
+          primaryRow.appendChild(split);
+        }
+      }
 
       const itineraryButton = document.createElement("button");
       itineraryButton.type = "button";
@@ -2793,6 +3151,7 @@ export default function SeichiMapCompleteClient({
       itineraryButton.disabled = isInItinerary;
       itineraryButton.style.cursor = isInItinerary ? "default" : "pointer";
       itineraryButton.style.opacity = isInItinerary ? "0.65" : "1";
+      if (isSharedView) itineraryButton.style.flexGrow = "1";
       styleInfoWindowButton(itineraryButton, "light", "cyan");
       itineraryButton.addEventListener("click", () => {
         addLocationToItinerary(location.id);
@@ -2801,34 +3160,40 @@ export default function SeichiMapCompleteClient({
         itineraryButton.style.opacity = "0.65";
         itineraryButton.textContent = t("popup.inItinerary");
       });
-      actions.appendChild(itineraryButton);
+      primaryRow.appendChild(itineraryButton);
 
-      if (!isSharedView) {
-        const recordButton = document.createElement("button");
-        recordButton.type = "button";
-        recordButton.textContent = visitedItem
-          ? t("popup.editVisit")
-          : t("popup.recordVisit");
-        recordButton.style.cursor = "pointer";
-        styleInfoWindowButton(recordButton, visitedItem ? "light" : "filled");
-        recordButton.addEventListener("click", () => {
-          recordLocationVisit(location, visitedItem);
-        });
-        actions.appendChild(recordButton);
-      }
+      const mapsLink = document.createElement("a");
+      mapsLink.href = buildGoogleMapsSearchUrl(location);
+      mapsLink.target = "_blank";
+      mapsLink.rel = "noopener noreferrer";
+      mapsLink.className = "seichi-map-popup__link";
+      mapsLink.textContent = t("popup.googleMaps");
+      secondaryRow.appendChild(mapsLink);
+
+      const xPostLink = document.createElement("a");
+      xPostLink.href = buildDokoAzPostUrl(location.name);
+      xPostLink.target = "_blank";
+      xPostLink.rel = "noopener noreferrer";
+      xPostLink.className =
+        "seichi-map-popup__link seichi-map-popup__link--icon";
+      xPostLink.setAttribute("aria-label", t("popup.postDokoAz"));
+      xPostLink.title = t("popup.postDokoAz");
+      xPostLink.append(createXLogoIconElement(), DOKO_AZ_HASHTAG);
+      primaryRow.appendChild(xPostLink);
 
       if (canEditVisits && visitedItem) {
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";
+        deleteButton.className =
+          "seichi-map-popup__link seichi-map-popup__link--danger";
         deleteButton.textContent = t("popup.deleteVisited");
-        deleteButton.style.cursor = "pointer";
-        styleInfoWindowButton(deleteButton, "outline");
-        deleteButton.style.color = "#e03131";
         deleteButton.addEventListener("click", () => {
           void deleteVisited(visitedItem.id);
         });
-        actions.appendChild(deleteButton);
+        secondaryRow.appendChild(deleteButton);
       }
+
+      actions.append(primaryRow, secondaryRow);
 
       // Keep content available for the map's initial popup size measurement.
       scrollContainer.appendChild(body);
@@ -2848,15 +3213,162 @@ export default function SeichiMapCompleteClient({
     ],
   );
 
+  const quickRecordVisit = useCallback(
+    async (location: LocationOption) => {
+      if (isSharedView) return;
+      if (!isSignedIn) {
+        void signIn("google", { callbackUrl: "/seichi-map" });
+        return;
+      }
+      const existing = getVisitedItemForLocation(location);
+      if (existing) {
+        openRecordModal(location, existing);
+        return;
+      }
+
+      const refreshPopup = (item?: VisitedItem) => {
+        const content = createInfoWindowContent(location, item);
+        infoWindowRef.current?.setContent(content);
+        leafletPopupRef.current?.setContent(content);
+        mapOverlayRef.current?.draw();
+      };
+
+      try {
+        const payload = await saveSeichiMapVisit<VisitedItem>(
+          {
+            locationId: location.id,
+            locationName: location.name,
+            visitedDate: toLocalDateInputValue(new Date()),
+            note: "",
+            url: "",
+          },
+          {
+            saveFailed: t("errors.saveFailed"),
+            updateFailed: t("errors.updateFailed"),
+          },
+        );
+        const saved = payload.item;
+        if (!saved) return;
+        upsertVisitedItem(saved);
+        refreshPopup(saved);
+
+        const notificationId = `seichi-map-quick-record-${saved.id}`;
+        notifications.show({
+          id: notificationId,
+          color: "pink",
+          title: t("quickRecord.saved"),
+          autoClose: 8000,
+          message: (
+            <Stack gap={6}>
+              <Text size="sm" lineClamp={2}>
+                {location.name}
+              </Text>
+              <Group gap="xs">
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  color="gray"
+                  onClick={() => {
+                    notifications.hide(notificationId);
+                    void deleteSeichiMapVisit(
+                      saved.id,
+                      t("errors.deleteFailed"),
+                    )
+                      .then(() => {
+                        setVisited((current) =>
+                          current.filter((item) => item.id !== saved.id),
+                        );
+                        refreshPopup();
+                      })
+                      .catch((error) => {
+                        console.error(error);
+                        setErrorMessage(
+                          error instanceof Error
+                            ? error.message
+                            : t("errors.deleteFailed"),
+                        );
+                      });
+                  }}
+                >
+                  {t("quickRecord.undo")}
+                </Button>
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  color="pink"
+                  onClick={() => {
+                    notifications.hide(notificationId);
+                    openRecordModal(location, saved);
+                  }}
+                >
+                  {t("quickRecord.addNote")}
+                </Button>
+              </Group>
+            </Stack>
+          ),
+        });
+      } catch (error) {
+        console.error(error);
+        setErrorMessage(
+          error instanceof Error ? error.message : t("errors.saveFailed"),
+        );
+      }
+    },
+    [
+      createInfoWindowContent,
+      getVisitedItemForLocation,
+      isSharedView,
+      isSignedIn,
+      openRecordModal,
+      t,
+      upsertVisitedItem,
+    ],
+  );
+
+  useEffect(() => {
+    quickRecordVisitRef.current = (location) => {
+      void quickRecordVisit(location);
+    };
+  }, [quickRecordVisit]);
+
+  // 訪問記録が変わったら、開いているポップアップの内容（「訪問を記録」か「編集」か）も更新する。
+  // 記録・編集・削除・取り消しのどの経路でも、また記録の読み込みが後から終わった場合でも揃うようにする。
+  useEffect(() => {
+    const locationId = selectedLocationIdRef.current;
+    if (!locationId || !isLocationPopupOpenRef.current) return;
+    const location = locationById.get(locationId);
+    if (!location) return;
+    const content = createInfoWindowContent(location);
+    leafletPopupRef.current?.setContent(content);
+    infoWindowRef.current?.setContent(content);
+    // visited の変化だけを契機にする（popup の内容は createInfoWindowContent が最新の状態から作る）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visited]);
+
   const openLocationInfoWindow = useCallback(
-    (location: LocationOption) => {
+    (location: LocationOption, options?: { keepSheet?: boolean }) => {
+      // lg 未満ではシートが地図の下側を覆うので、ピンを選んだらシートを畳み、
+      // ポップアップがシートの陰に入らないよう自動パンの余白を取る
+      const isSheetLayout =
+        window.matchMedia?.("(max-width: 74.99em)").matches ?? false;
+      // 一覧から選んだ場合は、続けて一覧を操作できるようシートを開いたままにする
+      if (isSheetLayout && !options?.keepSheet) setSheetSnap("peek");
+      isLocationPopupOpenRef.current = true;
+
       if (isLeafletMapProvider(mapProvider)) {
         const map = leafletMapRef.current;
         const leaflet = leafletApiRef.current;
         if (!map || !leaflet) return;
 
         const popup = leaflet
-          .popup()
+          .popup(
+            isSheetLayout
+              ? {
+                  autoPanPaddingTopLeft: [16, 16],
+                  autoPanPaddingBottomRight: [16, 176],
+                }
+              : undefined,
+          )
           .setLatLng([location.latitude, location.longitude])
           .setContent(createInfoWindowContent(location));
         leafletPopupRef.current = popup;
@@ -2891,13 +3403,15 @@ export default function SeichiMapCompleteClient({
   useEffect(() => {
     selectedLocationIdRef.current = selectedLocationId;
     mapOverlayRef.current?.setSelectedLocationId(selectedLocationId);
-    if (!selectedLocationId) setPopupScrollContent(null);
+    if (!selectedLocationId && !isLocationPopupOpenRef.current) {
+      setPopupScrollContent(null);
+    }
   }, [selectedLocationId]);
 
   useEffect(() => {
     if (!mapReady || mapLoading) return;
-    mapOverlayRef.current?.setLocations(visibleLocations);
-  }, [mapLoading, mapProvider, mapReady, visibleLocations]);
+    mapOverlayRef.current?.setLocations(mapLocations);
+  }, [mapLoading, mapProvider, mapReady, mapLocations]);
 
   useEffect(() => {
     if (!isLeafletMapProvider(mapProvider) || !mapReady || mapLoading) return;
@@ -2908,7 +3422,7 @@ export default function SeichiMapCompleteClient({
     if (!leaflet || !map || !markerLayer || !canvasRenderer) return;
 
     markerLayer.clearLayers();
-    const locationsInPaintOrder = visibleLocations
+    const locationsInPaintOrder = mapLocations
       .map((location) => ({
         location,
         presentation: getMarkerPresentation(location),
@@ -2954,7 +3468,7 @@ export default function SeichiMapCompleteClient({
     mapProvider,
     mapReady,
     selectedLocationId,
-    visibleLocations,
+    mapLocations,
   ]);
 
   useEffect(() => {
@@ -2964,6 +3478,7 @@ export default function SeichiMapCompleteClient({
         getLocationLayerName(selectedLocation, uncategorizedLayerName),
       )
     ) {
+      isLocationPopupOpenRef.current = false;
       setSelectedLocationId(null);
       infoWindowRef.current?.close();
       leafletMapRef.current?.closePopup();
@@ -2982,7 +3497,7 @@ export default function SeichiMapCompleteClient({
           [location.latitude, location.longitude],
           Math.max(map.getZoom(), 12),
         );
-        openLocationInfoWindow(location);
+        openLocationInfoWindow(location, { keepSheet: true });
         return;
       }
 
@@ -2992,7 +3507,7 @@ export default function SeichiMapCompleteClient({
       setSelectedLocationId(location.id);
       map.panTo({ lat: location.latitude, lng: location.longitude });
       map.setZoom(Math.max(map.getZoom() ?? DEFAULT_MAP_ZOOM, 12));
-      openLocationInfoWindow(location);
+      openLocationInfoWindow(location, { keepSheet: true });
     },
     [mapProvider, openLocationInfoWindow],
   );
@@ -3059,18 +3574,6 @@ export default function SeichiMapCompleteClient({
     ],
   );
 
-  const onEditVisited = useCallback(
-    (item: VisitedItem) => {
-      const location =
-        locationById.get(item.locationId) ??
-        locationByName.get(item.locationName);
-      if (!location) return;
-      showLocationOnMap(location);
-      openRecordModal(location, item);
-    },
-    [locationById, locationByName, openRecordModal, showLocationOnMap],
-  );
-
   const showVisitedItemOnMap = useCallback(
     (item: VisitedItem) => {
       const location =
@@ -3080,17 +3583,6 @@ export default function SeichiMapCompleteClient({
       showLocationOnMap(location);
     },
     [locationById, locationByName, showLocationOnMap],
-  );
-
-  const onVisitedItemClick = useCallback(
-    (item: VisitedItem) => {
-      if (canEditVisits) {
-        onEditVisited(item);
-        return;
-      }
-      showVisitedItemOnMap(item);
-    },
-    [canEditVisits, onEditVisited, showVisitedItemOnMap],
   );
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -3107,34 +3599,20 @@ export default function SeichiMapCompleteClient({
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await fetch("/api/seichi-map/visited", {
-        method: selectedVisitedId ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(selectedVisitedId ? { id: selectedVisitedId } : {}),
+      const payload = await saveSeichiMapVisit<VisitedItem>(
+        {
+          id: selectedVisitedId ?? undefined,
           locationId: selectedLocation.id,
           locationName: selectedLocation.name,
-          visitedAt: `${visitedDate}T00:00:00.000Z`,
+          visitedDate,
           note,
           url: visitUrl,
-        }),
-      });
-
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        throw new Error(
-          payload.error ||
-            (selectedVisitedId
-              ? t("errors.updateFailed")
-              : t("errors.saveFailed")),
-        );
-      }
-
-      const payload = (await response.json().catch(() => ({}))) as {
-        item?: VisitedItem;
-      };
+        },
+        {
+          saveFailed: t("errors.saveFailed"),
+          updateFailed: t("errors.updateFailed"),
+        },
+      );
       if (isDateInputValue(visitedDate)) {
         try {
           window.sessionStorage.setItem(
@@ -3148,28 +3626,13 @@ export default function SeichiMapCompleteClient({
       }
       const savedItem = payload.item;
       if (savedItem) {
-        setVisited((current) => {
-          const nextItems = current.filter((item) => {
-            if (item.id === savedItem.id) return false;
-            if (
-              savedItem.locationId &&
-              item.locationId === savedItem.locationId
-            ) {
-              return false;
-            }
-            return !(
-              !savedItem.locationId &&
-              !item.locationId &&
-              item.locationName === savedItem.locationName
-            );
-          });
-          return [savedItem, ...nextItems].sort((a, b) =>
-            a.visitedAt < b.visitedAt ? 1 : -1,
-          );
-        });
-        infoWindowRef.current?.setContent(
-          createInfoWindowContent(selectedLocation, savedItem),
+        upsertVisitedItem(savedItem);
+        const savedContent = createInfoWindowContent(
+          selectedLocation,
+          savedItem,
         );
+        infoWindowRef.current?.setContent(savedContent);
+        leafletPopupRef.current?.setContent(savedContent);
         mapOverlayRef.current?.draw();
       }
 
@@ -3192,7 +3655,7 @@ export default function SeichiMapCompleteClient({
     );
     setShowNicknameInRanking(profileInfo?.showNicknameInRanking ?? true);
     setProfileErrorMessage(null);
-  }, [profileInfo, shareInfo]);
+  }, [profileInfo, setProfileNickname, shareInfo]);
 
   const openSettingsModal = useCallback(() => {
     resetProfileDraft();
@@ -3233,7 +3696,7 @@ export default function SeichiMapCompleteClient({
   }, [isSharedView, isSignedIn, openSettingsModal]);
 
   const saveProfileSettings = useCallback(async () => {
-    const nickname = profileNickname.trim();
+    const nickname = profileNicknameDraftRef.current.trim();
     if (!nickname) {
       setProfileErrorMessage(t("errors.profileNicknameRequired"));
       return;
@@ -3277,10 +3740,10 @@ export default function SeichiMapCompleteClient({
     } finally {
       setProfileSubmitting(false);
     }
-  }, [profileNickname, showNicknameInRanking, t]);
+  }, [setProfileNickname, showNicknameInRanking, t]);
 
   const saveShareSettings = useCallback(async () => {
-    const nickname = profileNickname.trim();
+    const nickname = profileNicknameDraftRef.current.trim();
     if (!nickname) {
       setProfileErrorMessage(t("errors.profileNicknameRequired"));
       return;
@@ -3324,7 +3787,7 @@ export default function SeichiMapCompleteClient({
     } finally {
       setShareSubmitting(false);
     }
-  }, [profileNickname, showNicknameInRanking, t]);
+  }, [setProfileNickname, showNicknameInRanking, t]);
 
   const copyShareUrl = useCallback(async () => {
     if (!shareInfo) return;
@@ -3374,741 +3837,826 @@ export default function SeichiMapCompleteClient({
   const renderMobileLocationActions = (location: LocationOption) => {
     const visitedItem = getVisitedItemForLocation(location);
     const isInItinerary = itineraryLocationIds.has(location.id);
+    const postLink = getSeichiMapVisitPostLink(visitedItem?.url);
+    const visitedDateLabel = formatVisitedDateLabel(
+      visitedItem?.visitedAt ?? "",
+    );
 
+    // ボトムシート表示（lg 未満）の間は、地図のポップアップがシートの陰に入るので、行の下にも操作を出す。
     return (
-      <Group
-        className="seichi-map-list-actions"
-        gap="xs"
-        hiddenFrom="sm"
-        p="xs"
-        wrap="wrap"
-      >
-        <Button
-          component="a"
-          href={buildGoogleMapsSearchUrl(location)}
-          target="_blank"
-          rel="noopener noreferrer"
-          variant="default"
-          size="compact-sm"
-        >
-          {t("popup.googleMaps")}
-        </Button>
-        <Button
-          component="a"
-          href={buildDokoAzPostUrl(location.name)}
-          target="_blank"
-          rel="noopener noreferrer"
-          variant="default"
-          size="compact-sm"
-        >
-          {t("popup.postDokoAz")}
-        </Button>
-        <Button
-          variant="light"
-          color="cyan"
-          size="compact-sm"
-          disabled={isInItinerary}
-          onClick={() => addLocationToItinerary(location.id)}
-        >
-          {isInItinerary ? t("popup.inItinerary") : t("popup.addToItinerary")}
-        </Button>
-        {!isSharedView ? (
-          <Button
-            variant={visitedItem ? "light" : "filled"}
-            color="pink"
-            size="compact-sm"
-            onClick={() => recordLocationVisit(location, visitedItem)}
-          >
-            {visitedItem ? t("popup.editVisit") : t("popup.recordVisit")}
-          </Button>
+      <Stack className="seichi-map-list-actions" gap={4} hiddenFrom="lg" p="xs">
+        {postLink ? (
+          <Group justify="space-between" gap="xs" wrap="nowrap">
+            <Text size="sm" fw={700} c="pink.7">
+              {visitedDateLabel
+                ? t("popup.visitedAt", { date: visitedDateLabel })
+                : t("popup.visited")}
+            </Text>
+            <Button
+              component="a"
+              href={postLink.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="default"
+              size="xs"
+              aria-label={
+                postLink.isX ? t("popup.viewPostOnX") : t("popup.openLink")
+              }
+              leftSection={
+                postLink.isX ? (
+                  <FaXTwitter size={14} aria-hidden="true" />
+                ) : (
+                  <FiExternalLink size={14} aria-hidden="true" />
+                )
+              }
+            >
+              {postLink.isX ? t("popup.viewPost") : t("popup.openLink")}
+            </Button>
+          </Group>
         ) : null}
-        {canEditVisits && visitedItem ? (
+        <div className="seichi-map-primary-actions">
+          {!isSharedView ? (
+            visitedItem ? (
+              <Button
+                variant="light"
+                color="pink"
+                style={{ flexGrow: 1 }}
+                onClick={() => recordLocationVisit(location, visitedItem)}
+              >
+                {t("popup.editVisit")}
+              </Button>
+            ) : (
+              // 「訪問を記録」（一発記録）と、日付・メモ付きで記録する鉛筆を1つのボタンのようにつなげる
+              <Button.Group style={{ flexGrow: 1 }}>
+                <Button
+                  variant="filled"
+                  color="pink"
+                  style={{ flexGrow: 1 }}
+                  onClick={() => void quickRecordVisit(location)}
+                >
+                  {t("popup.recordVisit")}
+                </Button>
+                <Button
+                  variant="filled"
+                  color="pink"
+                  className="seichi-map-primary-actions__details"
+                  aria-label={t("popup.recordWithDetails")}
+                  title={t("popup.recordWithDetails")}
+                  onClick={() => recordLocationVisit(location)}
+                >
+                  <FiEdit3 size={14} aria-hidden="true" />
+                </Button>
+              </Button.Group>
+            )
+          ) : null}
           <Button
-            variant="outline"
-            color="red"
-            size="compact-sm"
-            onClick={() => void deleteVisited(visitedItem.id)}
+            variant="light"
+            color="cyan"
+            style={isSharedView ? { flexGrow: 1 } : undefined}
+            disabled={isInItinerary}
+            onClick={() => addLocationToItinerary(location.id)}
           >
-            {t("popup.deleteVisited")}
+            {isInItinerary ? t("popup.inItinerary") : t("popup.addToItinerary")}
           </Button>
-        ) : null}
-      </Group>
+          <Button
+            component="a"
+            href={buildDokoAzPostUrl(location.name)}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="filled"
+            color="dark"
+            aria-label={t("popup.postDokoAz")}
+            title={t("popup.postDokoAz")}
+            leftSection={<FaXTwitter size={14} aria-hidden="true" />}
+            styles={{ section: { marginInlineEnd: 6 } }}
+          >
+            {DOKO_AZ_HASHTAG}
+          </Button>
+        </div>
+        <Group gap="md" wrap="wrap" justify="flex-start">
+          <Anchor
+            href={buildGoogleMapsSearchUrl(location)}
+            target="_blank"
+            rel="noopener noreferrer"
+            size="xs"
+            fw={600}
+            c="dimmed"
+            underline="hover"
+            className="inline-flex items-center gap-1"
+          >
+            {t("popup.googleMaps")}
+            <FiExternalLink size={11} aria-hidden="true" />
+          </Anchor>
+
+          {canEditVisits && visitedItem ? (
+            <Anchor
+              component="button"
+              type="button"
+              size="xs"
+              fw={600}
+              c="red.7"
+              underline="hover"
+              ml="auto"
+              onClick={() => void deleteVisited(visitedItem.id)}
+            >
+              {t("popup.deleteVisited")}
+            </Anchor>
+          ) : null}
+        </Group>
+      </Stack>
     );
   };
 
+  // 一覧の右端の訪問状況。訪問済みは緑のチェック、未訪問は灰色の丸。押せる部品にはせず、表示だけにする
+  const renderVisitMark = (visited: boolean) =>
+    !canViewVisitedList ? null : visited ? (
+      <ThemeIcon
+        variant="transparent"
+        color="green"
+        size="lg"
+        role="img"
+        aria-label={t("list.visitedBadge")}
+      >
+        <FiCheckCircle size={20} />
+      </ThemeIcon>
+    ) : (
+      <ThemeIcon
+        variant="transparent"
+        color="gray.4"
+        size="lg"
+        role="img"
+        aria-label={t("list.unvisitedBadge")}
+      >
+        <FiCircle size={20} />
+      </ThemeIcon>
+    );
+
+  const visitFilterMenu = canViewVisitedList ? (
+    <SeichiMapVisitFilterMenu
+      value={visitFilter}
+      onChange={changeVisitFilter}
+      label={t("filter.label")}
+      options={[
+        { value: "all", label: t("filter.all") },
+        {
+          value: "unvisited",
+          label: t("filter.unvisited", {
+            count: completion.total - completion.done,
+          }),
+        },
+        {
+          value: "visited",
+          label: t("filter.visited", { count: completion.done }),
+        },
+      ]}
+    />
+  ) : null;
+
+  const layerSummaryLabel = t("layers.summary", {
+    visible: layerNames.length - hiddenVisibleLayerCount,
+    total: layerNames.length,
+  });
+  const layerButton =
+    layerNames.length > 0 ? (
+      <Indicator
+        color="pink"
+        size={8}
+        offset={3}
+        disabled={hiddenVisibleLayerCount === 0}
+      >
+        <ActionIcon
+          variant="light"
+          color="gray"
+          aria-label={layerSummaryLabel}
+          title={layerSummaryLabel}
+          onClick={() => setIsLayerDialogOpen(true)}
+        >
+          <FiLayers size={16} />
+        </ActionIcon>
+      </Indicator>
+    ) : null;
+
   return (
-    <main className={pageClasses.shellFlushBottom}>
+    <main className="grow overflow-auto px-2 pt-3 pb-0 sm:px-6 sm:py-5 lg:p-6 lg:pb-0">
       {popupScrollContent && (
         <SeichiMapPopupScrollArea {...popupScrollContent} />
       )}
-      <Breadcrumbs
-        aria-label="Breadcrumb"
-        className={breadcrumbClasses.root}
-        separator={<HiChevronRight className={breadcrumbClasses.separator} />}
-      >
-        <Link href="/" className={breadcrumbClasses.link}>
-          <HiHome className="mr-1.5 h-4 w-4" /> HOME
-        </Link>
-        <Link href="/seichi-map" className={breadcrumbClasses.link}>
-          {t("breadcrumb")}
-        </Link>
-      </Breadcrumbs>
+      <div ref={stageTopRef}>
+        <Breadcrumbs
+          aria-label="Breadcrumb"
+          className={breadcrumbClasses.root}
+          visibleFrom="sm"
+          separator={<HiChevronRight className={breadcrumbClasses.separator} />}
+        >
+          <Link href="/" className={breadcrumbClasses.link}>
+            <HiHome className="mr-1.5 h-4 w-4" /> HOME
+          </Link>
+          <Link href="/seichi-map" className={breadcrumbClasses.link}>
+            {t("breadcrumb")}
+          </Link>
+        </Breadcrumbs>
 
-      <Group justify="space-between" align="flex-start" gap="md" mb="md">
-        <Box>
-          <h1 className={pageClasses.heading}>{pageTitle}</h1>
-          <p className={pageClasses.description}>{pageDescription}</p>
-          <Group gap="md" mt={-16} mb="md" wrap="wrap">
-            <Text size="sm" c="dimmed">
-              {t("credit.prefix")}
-              <Anchor
-                href="https://note.com/yspione/n/nccf2fbbdc0dc"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("credit.linkLabel")}
-              </Anchor>
-              {t("credit.suffix")}
-            </Text>
+        <Group
+          className="px-1 sm:px-0"
+          justify="space-between"
+          align="flex-start"
+          wrap="nowrap"
+          gap="xs"
+          mb={{ base: "xs", sm: 0 }}
+        >
+          <Box style={{ minWidth: 0 }}>
+            <h1 className={`${pageClasses.heading} max-sm:mb-0 max-sm:text-xl`}>
+              {pageTitle}
+            </h1>
+            <p className={`${pageClasses.description} hidden sm:block`}>
+              {pageDescription}
+            </p>
+          </Box>
+          <SeichiMapHeaderActions
+            isSharedView={isSharedView}
+            onOpenSettings={handleOpenSettings}
+            onOpenShare={handleOpenShare}
+            showNicknamePrompt={showNicknamePrompt}
+          />
+        </Group>
+
+        <Group
+          className="px-1 sm:px-0"
+          justify="space-between"
+          align="flex-start"
+          wrap="nowrap"
+          gap="xs"
+          mb="sm"
+        >
+          <Text size="xs" c="dimmed">
+            {t("credit.prefix")}
+            <Anchor
+              href="https://note.com/yspione/n/nccf2fbbdc0dc"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("credit.linkLabel")}
+            </Anchor>
+            {t("credit.suffix")}
+            <span aria-hidden="true"> · </span>
             <Anchor
               href="https://www.geoguessr.com/ja/maps/69b79020d61d81a4c952ba6e"
               target="_blank"
               rel="noopener noreferrer"
-              size="sm"
-              className="inline-flex items-center gap-1"
+              className="inline-flex items-center gap-1 align-bottom"
             >
               {t("geoguessr.open")}
-              <FiExternalLink size={14} aria-hidden="true" />
+              <FiExternalLink size={12} aria-hidden="true" />
             </Anchor>
-          </Group>
-        </Box>
-        <SeichiMapHeaderActions
-          isSharedView={isSharedView}
-          onOpenSettings={handleOpenSettings}
-          onOpenShare={handleOpenShare}
-          showNicknamePrompt={showNicknamePrompt}
-          userCount={userCount}
-        />
-      </Group>
+          </Text>
+          {userCount !== null ? (
+            <Badge variant="light" color="gray" size="sm" className="shrink-0">
+              {t("usage.userCount", { count: userCount })}
+            </Badge>
+          ) : null}
+        </Group>
 
-      <SeichiMapIdentityAdmin onReload={loadData} />
+        <SeichiMapAdminTools>
+          <SeichiMapIdentityAdmin onReload={loadData} />
+        </SeichiMapAdminTools>
 
-      {isSharedView ? (
-        <Alert
-          mb="md"
-          color="pink"
-          variant="light"
-          icon={<FiShare2 size={16} />}
-        >
-          <Group justify="space-between" gap="sm" wrap="wrap">
-            <Box>
-              <Text fw={700}>{t("share.viewMode")}</Text>
-              <Text size="sm">
-                {t("share.viewing", { nickname: sharedViewNickname })}
-              </Text>
-            </Box>
-            <Button
-              component={Link}
-              href="/seichi-map"
-              variant="white"
-              color="pink"
-              size="xs"
-              leftSection={<FiMapPin size={14} />}
-            >
-              {t("share.backToMyMap")}
-            </Button>
-          </Group>
-        </Alert>
-      ) : null}
-
-      {errorMessage ? (
-        <Alert
-          mb="md"
-          color="red"
-          variant="light"
-          icon={<FiAlertCircle size={16} />}
-        >
-          {errorMessage}
-        </Alert>
-      ) : null}
-
-      <Grid gap="md" align="stretch">
-        <Grid.Col span={{ base: 12, lg: 8 }}>
-          <Paper
-            ref={mapContainerRef}
-            withBorder
-            radius="md"
-            shadow="sm"
-            className={`seichi-map-fullscreen-surface relative isolate overflow-hidden bg-white/90 dark:bg-gray-900/80${
-              isViewportMapFullscreen
-                ? " seichi-map-fullscreen-surface--viewport"
-                : ""
-            }`}
-            data-viewport-fullscreen={
-              isViewportMapFullscreen ? "true" : undefined
-            }
-            data-point-layer={effectivePointLayer}
+        {isSharedView ? (
+          <Alert
+            mb="md"
+            color="pink"
+            variant="light"
+            icon={<FiShare2 size={16} />}
           >
-            <Box
-              className={`seichi-map-provider-control seichi-map-provider-control--${
-                mapProvider === "google" ? "google" : "leaflet"
-              } absolute right-3 flex flex-col items-end`}
-              style={{
-                top: mapProvider === "google" ? 56 : 12,
-                right: 12,
-                zIndex: 1000,
-              }}
-            >
-              <Button
-                variant="white"
-                color="gray"
-                size="sm"
-                px={0}
-                className="h-11 w-11 p-0 shadow-md"
-                aria-label={t("mapProvider.openMenu")}
-                title={t("mapProvider.openMenu")}
-                onClick={() => setIsMapProviderMenuOpen((isOpen) => !isOpen)}
-              >
-                <FiLayers size={22} aria-hidden="true" />
-              </Button>
-              {isMapProviderMenuOpen ? (
-                <Paper
-                  withBorder
-                  radius="sm"
-                  shadow="md"
-                  p="xs"
-                  mt={6}
-                  miw={230}
-                  className="bg-white/95 dark:bg-gray-900/95"
-                >
-                  <Text size="xs" fw={700} mb={4}>
-                    {t("mapProvider.title")}
-                  </Text>
-                  <Stack gap={2}>
-                    <Radio
-                      checked={mapProvider === "gsi"}
-                      label={t("mapProvider.gsi")}
-                      onChange={() => selectMapProvider("gsi")}
-                    />
-                    <Radio
-                      checked={mapProvider === "osm"}
-                      label={t("mapProvider.osm")}
-                      onChange={() => selectMapProvider("osm")}
-                    />
-                    <Radio
-                      checked={mapProvider === "google"}
-                      label={t("mapProvider.google")}
-                      disabled={!mapsKey}
-                      onChange={() => selectMapProvider("google")}
-                    />
-                  </Stack>
-                  {!mapsKey ? (
-                    <Text size="xs" c="dimmed" mt={6}>
-                      {t("mapProvider.googleUnavailable")}
-                    </Text>
-                  ) : null}
-                  {!isSharedView ? (
-                    <>
-                      <Divider my="xs" />
-                      <Text size="xs" fw={700} mb={4}>
-                        {t("pointLayer.title")}
-                      </Text>
-                      <Radio.Group
-                        name="seichi-map-point-layer"
-                        value={pointLayer}
-                        aria-label={t("pointLayer.title")}
-                        onChange={(value) => {
-                          if (value === "self" || value === "everyone") {
-                            setPointLayer(value);
-                          }
-                        }}
-                      >
-                        <Stack gap={2}>
-                          <Radio value="self" label={t("pointLayer.self")} />
-                          <Radio
-                            value="everyone"
-                            label={t("pointLayer.everyone")}
-                          />
-                        </Stack>
-                      </Radio.Group>
-                      <Stack
-                        gap={4}
-                        mt="xs"
-                        aria-label={t("pointLayer.legend.title")}
-                      >
-                        <Text size="xs" fw={600} c="dimmed">
-                          {t("pointLayer.legend.title")}
-                        </Text>
-                        <Group gap="xs" wrap="wrap">
-                          {pointLayer === "self" ? (
-                            <>
-                              <Group gap={4} wrap="nowrap">
-                                <Box
-                                  w={10}
-                                  h={10}
-                                  aria-hidden="true"
-                                  style={{
-                                    borderRadius: "50%",
-                                    backgroundColor: SEICHI_MAP_UNVISITED_COLOR,
-                                  }}
-                                />
-                                <Text size="xs" c="dimmed">
-                                  {t("pointLayer.legend.unvisited")}
-                                </Text>
-                              </Group>
-                              <Group gap={4} wrap="nowrap">
-                                <Box
-                                  w={10}
-                                  h={10}
-                                  aria-hidden="true"
-                                  style={{
-                                    borderRadius: "50%",
-                                    backgroundColor:
-                                      SEICHI_MAP_SELF_VISITED_COLOR,
-                                  }}
-                                />
-                                <Text size="xs" c="dimmed">
-                                  {t("pointLayer.legend.visited")}
-                                </Text>
-                              </Group>
-                            </>
-                          ) : (
-                            <>
-                              <Group gap={4} wrap="nowrap">
-                                <Box
-                                  w={10}
-                                  h={10}
-                                  aria-hidden="true"
-                                  style={{
-                                    borderRadius: "50%",
-                                    backgroundColor: SEICHI_MAP_UNVISITED_COLOR,
-                                  }}
-                                />
-                                <Text size="xs" c="dimmed">
-                                  {t("pointLayer.legend.none")}
-                                </Text>
-                              </Group>
-                              <Group gap={4} wrap="nowrap">
-                                <Box
-                                  w={10}
-                                  h={10}
-                                  aria-hidden="true"
-                                  style={{
-                                    borderRadius: "50%",
-                                    backgroundColor:
-                                      SEICHI_MAP_EVERYONE_SINGLE_VISITOR_COLOR,
-                                  }}
-                                />
-                                <Text size="xs" c="dimmed">
-                                  {t("pointLayer.legend.one")}
-                                </Text>
-                              </Group>
-                              <Group gap={4} wrap="nowrap">
-                                <Box
-                                  w={24}
-                                  h={10}
-                                  aria-hidden="true"
-                                  style={{
-                                    borderRadius: 999,
-                                    background: `linear-gradient(90deg, ${SEICHI_MAP_EVERYONE_LIGHT_COLOR}, ${SEICHI_MAP_EVERYONE_DARK_COLOR})`,
-                                  }}
-                                />
-                                <Text size="xs" c="dimmed">
-                                  {t("pointLayer.legend.multiple")}
-                                </Text>
-                              </Group>
-                            </>
-                          )}
-                        </Group>
-                      </Stack>
-                    </>
-                  ) : null}
-                </Paper>
-              ) : null}
-            </Box>
-            {showCustomFullscreenControl ? (
-              <button
-                type="button"
-                className={`seichi-map-fullscreen-control seichi-map-fullscreen-control--${
-                  mapProvider === "google" ? "google" : "leaflet"
-                } absolute top-3 z-10 grid h-11 w-11 place-items-center rounded-sm border-0 bg-white text-[#3c4043] shadow-md hover:bg-gray-50 ${
-                  mapProvider === "google" ? "right-3" : "right-16"
-                }`}
-                style={{ zIndex: 1000 }}
-                title={
-                  isMapFullscreen ? t("fullscreen.exit") : t("fullscreen.enter")
-                }
-                aria-label={
-                  isMapFullscreen ? t("fullscreen.exit") : t("fullscreen.enter")
-                }
-                aria-pressed={isMapFullscreen}
-                onClick={() => void toggleMapFullscreen()}
-              >
-                {isMapFullscreen ? (
-                  <FiMinimize size={20} aria-hidden="true" />
-                ) : (
-                  <FiMaximize size={20} aria-hidden="true" />
-                )}
-              </button>
-            ) : null}
-            {isLeafletMapProvider(mapProvider) ? (
-              <button
-                ref={currentLocationControlRef}
-                type="button"
-                className="seichi-map-current-location-control--leaflet absolute right-3 bottom-3 z-10 grid h-10 w-10 place-items-center rounded-sm border-0 bg-white text-[#3c4043] shadow-md disabled:cursor-wait disabled:opacity-70"
-                style={{ zIndex: 1000 }}
-                title={t("currentLocation.show")}
-                aria-label={t("currentLocation.show")}
-                onClick={() => requestCurrentLocationRef.current()}
-              >
-                <FiMapPin size={20} aria-hidden="true" />
-              </button>
-            ) : null}
-            <Box ref={mapElementRef} className="h-full w-full" />
-            {hoveredLocation ? (
-              <Box
-                className="pointer-events-none absolute z-2 max-w-65 -translate-x-1/2 -translate-y-full rounded-md bg-gray-900/92 px-2.5 py-1.5 text-xs font-semibold leading-tight text-white shadow-lg"
-                style={{
-                  left: hoveredLocation.x,
-                  top: hoveredLocation.y - 12,
-                  zIndex: 1000,
-                }}
-              >
-                {hoveredLocation.name}
+            <Group justify="space-between" gap="sm" wrap="wrap">
+              <Box>
+                <Text fw={700}>{t("share.viewMode")}</Text>
+                <Text size="sm">
+                  {t("share.viewing", { nickname: sharedViewNickname })}
+                </Text>
               </Box>
-            ) : null}
-            <Box
-              className="pointer-events-none absolute inset-0 bg-white/80 dark:bg-gray-900/70"
-              style={{
-                display: mapLoading || locationsLoading ? "block" : "none",
-              }}
-            >
-              {mapLoading || locationsLoading ? (
-                <Center h="100%">
-                  <Stack align="center" gap="xs">
-                    <Loader color="pink" />
-                    <Text size="sm" c="dimmed">
-                      {t("loading.map")}
-                    </Text>
-                  </Stack>
-                </Center>
-              ) : null}
-            </Box>
-          </Paper>
-        </Grid.Col>
+              <Button
+                component={Link}
+                href="/seichi-map"
+                variant="white"
+                color="pink"
+                size="xs"
+                leftSection={<FiMapPin size={14} />}
+              >
+                {t("share.backToMyMap")}
+              </Button>
+            </Group>
+          </Alert>
+        ) : null}
 
-        <Grid.Col span={{ base: 12, lg: 4 }}>
-          <Paper
-            withBorder
-            radius="md"
-            shadow="sm"
-            p="md"
-            className="bg-white/90 dark:bg-gray-900/80"
-            style={{ height: "70vh", minHeight: 460 }}
+        {errorMessage ? (
+          <Alert
+            mb="md"
+            color="red"
+            variant="light"
+            icon={<FiAlertCircle size={16} />}
           >
-            <Stack gap="md" h="100%">
-              <Stack gap={4}>
-                <Group justify="space-between" align="center">
-                  <Title order={2} size="h3">
-                    {progressTitle}
-                  </Title>
+            {errorMessage}
+          </Alert>
+        ) : null}
+
+        {!isSignedIn && !isSharedView ? (
+          <Alert
+            mb="sm"
+            color="pink"
+            variant="light"
+            py="xs"
+            icon={<FiLogIn size={16} />}
+          >
+            <Group justify="space-between" gap="xs" wrap="wrap">
+              <Text size="sm" style={{ flex: "1 1 12rem" }}>
+                {t("alerts.loginRequired")}
+              </Text>
+              <Button
+                color="pink"
+                size="compact-sm"
+                className="shrink-0"
+                onClick={() =>
+                  void signIn("google", { callbackUrl: "/seichi-map" })
+                }
+              >
+                {t("alerts.login")}
+              </Button>
+            </Group>
+          </Alert>
+        ) : null}
+      </div>
+
+      <div
+        ref={stageRef}
+        className={classes.stage}
+        style={
+          stageTop === null
+            ? undefined
+            : ({
+                "--stage-top": `${stageTop}px`,
+                ...(stageRoom === null
+                  ? {}
+                  : { "--stage-room": `${stageRoom}px` }),
+              } as React.CSSProperties)
+        }
+      >
+        <Paper
+          ref={mapContainerRef}
+          withBorder
+          radius="md"
+          shadow="sm"
+          className={`seichi-map-fullscreen-surface relative isolate overflow-hidden bg-white/90 dark:bg-gray-900/80${
+            isViewportMapFullscreen
+              ? " seichi-map-fullscreen-surface--viewport"
+              : ""
+          }`}
+          data-viewport-fullscreen={
+            isViewportMapFullscreen ? "true" : undefined
+          }
+          data-point-layer={effectivePointLayer}
+        >
+          <Box
+            className={`seichi-map-provider-control seichi-map-provider-control--${
+              mapProvider === "google" ? "google" : "leaflet"
+            } absolute right-3 flex flex-col items-end`}
+            style={{
+              top: mapProvider === "google" ? 56 : 12,
+              right: 12,
+              zIndex: 1000,
+            }}
+          >
+            <Button
+              variant="white"
+              color="gray"
+              size="sm"
+              px={0}
+              className="h-11 w-11 p-0 shadow-md"
+              aria-label={t("mapProvider.openMenu")}
+              title={t("mapProvider.openMenu")}
+              onClick={() => setIsMapProviderMenuOpen((isOpen) => !isOpen)}
+            >
+              <FiLayers size={22} aria-hidden="true" />
+            </Button>
+            {isMapProviderMenuOpen ? (
+              <Paper
+                withBorder
+                radius="sm"
+                shadow="md"
+                p="xs"
+                mt={6}
+                miw={230}
+                className="bg-white/95 dark:bg-gray-900/95"
+              >
+                <Text size="xs" fw={700} mb={4}>
+                  {t("mapProvider.title")}
+                </Text>
+                <Stack gap={2}>
+                  <Radio
+                    checked={mapProvider === "gsi"}
+                    label={t("mapProvider.gsi")}
+                    onChange={() => selectMapProvider("gsi")}
+                  />
+                  <Radio
+                    checked={mapProvider === "osm"}
+                    label={t("mapProvider.osm")}
+                    onChange={() => selectMapProvider("osm")}
+                  />
+                  <Radio
+                    checked={mapProvider === "google"}
+                    label={t("mapProvider.google")}
+                    disabled={!mapsKey}
+                    onChange={() => selectMapProvider("google")}
+                  />
+                </Stack>
+                {!mapsKey ? (
+                  <Text size="xs" c="dimmed" mt={6}>
+                    {t("mapProvider.googleUnavailable")}
+                  </Text>
+                ) : null}
+                {!isSharedView ? (
+                  <>
+                    <Divider my="xs" />
+                    <Text size="xs" fw={700} mb={4}>
+                      {t("pointLayer.title")}
+                    </Text>
+                    <Radio.Group
+                      name="seichi-map-point-layer"
+                      value={pointLayer}
+                      aria-label={t("pointLayer.title")}
+                      onChange={(value) => {
+                        if (value === "self" || value === "everyone") {
+                          setPointLayer(value);
+                        }
+                      }}
+                    >
+                      <Stack gap={2}>
+                        <Radio value="self" label={t("pointLayer.self")} />
+                        <Radio
+                          value="everyone"
+                          label={t("pointLayer.everyone")}
+                        />
+                      </Stack>
+                    </Radio.Group>
+                    <Stack
+                      gap={4}
+                      mt="xs"
+                      aria-label={t("pointLayer.legend.title")}
+                    >
+                      <Text size="xs" fw={600} c="dimmed">
+                        {t("pointLayer.legend.title")}
+                      </Text>
+                      <Group gap="xs" wrap="wrap">
+                        {pointLayer === "self" ? (
+                          <>
+                            <Group gap={4} wrap="nowrap">
+                              <Box
+                                w={10}
+                                h={10}
+                                aria-hidden="true"
+                                style={{
+                                  borderRadius: "50%",
+                                  backgroundColor: SEICHI_MAP_UNVISITED_COLOR,
+                                }}
+                              />
+                              <Text size="xs" c="dimmed">
+                                {t("pointLayer.legend.unvisited")}
+                              </Text>
+                            </Group>
+                            <Group gap={4} wrap="nowrap">
+                              <Box
+                                w={10}
+                                h={10}
+                                aria-hidden="true"
+                                style={{
+                                  borderRadius: "50%",
+                                  backgroundColor:
+                                    SEICHI_MAP_SELF_VISITED_COLOR,
+                                }}
+                              />
+                              <Text size="xs" c="dimmed">
+                                {t("pointLayer.legend.visited")}
+                              </Text>
+                            </Group>
+                          </>
+                        ) : (
+                          <>
+                            <Group gap={4} wrap="nowrap">
+                              <Box
+                                w={10}
+                                h={10}
+                                aria-hidden="true"
+                                style={{
+                                  borderRadius: "50%",
+                                  backgroundColor: SEICHI_MAP_UNVISITED_COLOR,
+                                }}
+                              />
+                              <Text size="xs" c="dimmed">
+                                {t("pointLayer.legend.none")}
+                              </Text>
+                            </Group>
+                            <Group gap={4} wrap="nowrap">
+                              <Box
+                                w={10}
+                                h={10}
+                                aria-hidden="true"
+                                style={{
+                                  borderRadius: "50%",
+                                  backgroundColor:
+                                    SEICHI_MAP_EVERYONE_SINGLE_VISITOR_COLOR,
+                                }}
+                              />
+                              <Text size="xs" c="dimmed">
+                                {t("pointLayer.legend.one")}
+                              </Text>
+                            </Group>
+                            <Group gap={4} wrap="nowrap">
+                              <Box
+                                w={24}
+                                h={10}
+                                aria-hidden="true"
+                                style={{
+                                  borderRadius: 999,
+                                  background: `linear-gradient(90deg, ${SEICHI_MAP_EVERYONE_LIGHT_COLOR}, ${SEICHI_MAP_EVERYONE_DARK_COLOR})`,
+                                }}
+                              />
+                              <Text size="xs" c="dimmed">
+                                {t("pointLayer.legend.multiple")}
+                              </Text>
+                            </Group>
+                          </>
+                        )}
+                      </Group>
+                    </Stack>
+                  </>
+                ) : null}
+              </Paper>
+            ) : null}
+          </Box>
+          {showCustomFullscreenControl ? (
+            <button
+              type="button"
+              className={`seichi-map-fullscreen-control seichi-map-fullscreen-control--${
+                mapProvider === "google" ? "google" : "leaflet"
+              } absolute top-3 z-10 grid h-11 w-11 place-items-center rounded-sm border-0 bg-white text-[#3c4043] shadow-md hover:bg-gray-50 ${
+                mapProvider === "google" ? "right-3" : "right-16"
+              }`}
+              style={{ zIndex: 1000 }}
+              title={
+                isMapFullscreen ? t("fullscreen.exit") : t("fullscreen.enter")
+              }
+              aria-label={
+                isMapFullscreen ? t("fullscreen.exit") : t("fullscreen.enter")
+              }
+              aria-pressed={isMapFullscreen}
+              onClick={() => void toggleMapFullscreen()}
+            >
+              {isMapFullscreen ? (
+                <FiMinimize size={20} aria-hidden="true" />
+              ) : (
+                <FiMaximize size={20} aria-hidden="true" />
+              )}
+            </button>
+          ) : null}
+          {isLeafletMapProvider(mapProvider) ? (
+            <button
+              ref={currentLocationControlRef}
+              type="button"
+              className="seichi-map-current-location-control--leaflet absolute right-3 bottom-3 z-10 grid h-11 w-11 place-items-center rounded-sm border-0 bg-white text-[#3c4043] shadow-md disabled:cursor-wait disabled:opacity-70"
+              style={{ zIndex: 1000 }}
+              title={t("currentLocation.show")}
+              aria-label={t("currentLocation.show")}
+              onClick={() => requestCurrentLocationRef.current()}
+            >
+              <FiMapPin size={20} aria-hidden="true" />
+            </button>
+          ) : null}
+          <Box ref={mapElementRef} className="h-full w-full" />
+          <SeichiMapHoverTooltip ref={hoverTooltipRef} />
+          <Box
+            className="pointer-events-none absolute inset-0 bg-white/80 dark:bg-gray-900/70"
+            style={{
+              display: mapLoading || locationsLoading ? "block" : "none",
+            }}
+          >
+            {mapLoading || locationsLoading ? (
+              <Center h="100%">
+                <Stack align="center" gap="xs">
+                  <Loader color="pink" />
+                  <Text size="sm" c="dimmed">
+                    {t("loading.map")}
+                  </Text>
+                </Stack>
+              </Center>
+            ) : null}
+          </Box>
+        </Paper>
+        <Paper
+          withBorder
+          radius="md"
+          shadow="sm"
+          className={classes.sheet}
+          data-snap={sheetSnap}
+          data-hidden={isMapFullscreen ? "true" : undefined}
+        >
+          <SeichiMapBottomSheetHandle
+            snap={sheetSnap}
+            onSnapChange={setSheetSnap}
+            label={t("sheet.toggle")}
+          />
+          <Stack gap="md" className={classes.sheetBody}>
+            <Stack gap={4} visibleFrom="lg">
+              <Group justify="space-between" align="center">
+                <Title order={2} size="h3">
+                  {progressTitle}
+                </Title>
+                <Group gap={6} wrap="nowrap">
                   <Badge variant="light" color="gray">
                     {completion.done} / {completion.total}
                   </Badge>
+                  {layerButton}
                 </Group>
-                <Progress
-                  value={completion.percent}
+              </Group>
+              <Progress
+                value={completion.percent}
+                color="pink"
+                radius="xl"
+                size="lg"
+              />
+              <Text size="xs" c="dimmed">
+                {t("progress.percent", { percent: completion.percent })}
+              </Text>
+            </Stack>
+
+            <Group hiddenFrom="lg" gap="xs" wrap="nowrap">
+              <Text size="xs" fw={700} className="shrink-0">
+                {completion.done} / {completion.total}
+              </Text>
+              <Progress
+                value={completion.percent}
+                color="pink"
+                radius="xl"
+                size="sm"
+                className="min-w-0 flex-1"
+              />
+              <Text size="xs" c="dimmed" className="shrink-0">
+                {completion.percent}%
+              </Text>
+              {layerButton}
+            </Group>
+
+            <Group gap="xs" wrap="nowrap">
+              <SegmentedControl
+                className="min-w-0 flex-1"
+                value={listMode}
+                onChange={(value) => {
+                  handleListModeChange(value);
+                  setSheetSnap((current) =>
+                    current === "peek" ? "half" : current,
+                  );
+                }}
+                data={[
+                  { label: t("tabs.locations"), value: "locations" },
+                  { label: t("tabs.nearby"), value: "nearby" },
+                  { label: t("tabs.visited"), value: "visited" },
+                ]}
+                size="xs"
+                fullWidth
+              />
+              <Tooltip label={t("tabs.itinerary")}>
+                <ActionIcon
+                  variant={listMode === "itinerary" ? "filled" : "light"}
                   color="pink"
-                  radius="xl"
                   size="lg"
-                />
-                <Text size="xs" c="dimmed">
-                  {t("progress.percent", { percent: completion.percent })}
-                </Text>
-              </Stack>
+                  aria-label={t("tabs.itinerary")}
+                  aria-pressed={listMode === "itinerary"}
+                  onClick={() => {
+                    setListMode("itinerary");
+                    setSheetSnap((current) =>
+                      current === "peek" ? "half" : current,
+                    );
+                  }}
+                >
+                  <FiMap size={18} />
+                </ActionIcon>
+              </Tooltip>
+            </Group>
 
-              {layerNames.length > 0 ? (
-                isLayerSelectorOpen ? (
-                  <Paper
-                    withBorder
-                    radius="md"
-                    p="xs"
-                    className="min-h-0 flex-1 bg-white/70 dark:bg-white/3"
-                  >
-                    <Stack gap="xs" h="100%" className="min-h-0">
-                      <Group justify="space-between" gap="xs" wrap="nowrap">
-                        <Text size="sm" fw={700}>
-                          {t("layers.summary", {
-                            visible:
-                              layerNames.length - hiddenVisibleLayerCount,
-                            total: layerNames.length,
-                          })}
-                        </Text>
-                        <Button
-                          variant="subtle"
-                          color="gray"
-                          size="compact-xs"
-                          rightSection={<FiChevronUp size={14} />}
-                          onClick={() => setIsLayerSelectorOpen(false)}
-                        >
-                          {t("layers.collapse")}
-                        </Button>
-                      </Group>
-                      <Group gap={6}>
-                        <Button
-                          variant="light"
-                          color="gray"
-                          size="compact-xs"
-                          onClick={showAllLayers}
-                        >
-                          {t("layers.showAll")}
-                        </Button>
-                        <Button
-                          variant="subtle"
-                          color="gray"
-                          size="compact-xs"
-                          onClick={hideAllLayers}
-                        >
-                          {t("layers.hideAll")}
-                        </Button>
-                      </Group>
-                      <ScrollArea
-                        className="min-h-0 flex-1"
-                        h="100%"
-                        offsetScrollbars
-                        scrollbarSize={6}
-                      >
-                        <Stack gap={8} pr="xs">
-                          {layerNames.map((layerName) => {
-                            const layerStats = layerStatsByName.get(
-                              layerName,
-                            ) ?? {
-                              total: 0,
-                              done: 0,
-                              percent: 0,
-                            };
-                            return (
-                              <Checkbox
-                                key={layerName}
-                                size="sm"
-                                checked={!hiddenLayerNameSet.has(layerName)}
-                                onChange={() =>
-                                  toggleLayerVisibility(layerName)
-                                }
-                                label={
-                                  <Group
-                                    justify="space-between"
-                                    gap="xs"
-                                    wrap="nowrap"
-                                    className="min-w-0"
-                                  >
-                                    <Text size="sm" fw={600} lineClamp={1}>
-                                      {layerName}
-                                    </Text>
-                                    <Text
-                                      size="xs"
-                                      c="dimmed"
-                                      className="shrink-0"
-                                    >
-                                      {t("list.layerProgress", {
-                                        done: layerStats.done,
-                                        total: layerStats.total,
-                                        percent: formatCompletionPercent(
-                                          layerStats.percent,
-                                        ),
-                                      })}
-                                    </Text>
-                                  </Group>
-                                }
-                              />
-                            );
-                          })}
-                        </Stack>
-                      </ScrollArea>
-                    </Stack>
-                  </Paper>
-                ) : (
-                  <Button
-                    variant="light"
-                    color="gray"
-                    fullWidth
-                    justify="space-between"
-                    rightSection={<FiChevronDown size={16} />}
-                    aria-expanded={isLayerSelectorOpen}
-                    aria-label={t("layers.expand")}
-                    onClick={() => setIsLayerSelectorOpen(true)}
-                  >
-                    {t("layers.summary", {
-                      visible: layerNames.length - hiddenVisibleLayerCount,
-                      total: layerNames.length,
-                    })}
-                  </Button>
-                )
-              ) : null}
-
-              {isLayerSelectorOpen ? null : (
+            {listMode === "locations" ? (
+              <>
                 <Group gap="xs" wrap="nowrap">
-                  <SegmentedControl
-                    className="min-w-0 flex-1"
-                    value={listMode}
-                    onChange={handleListModeChange}
-                    data={[
-                      { label: t("tabs.locations"), value: "locations" },
-                      { label: t("tabs.nearby"), value: "nearby" },
-                      { label: t("tabs.visited"), value: "visited" },
-                    ]}
-                    size="xs"
-                    fullWidth
-                  />
-                  <Tooltip label={t("tabs.itinerary")}>
-                    <ActionIcon
-                      variant={listMode === "itinerary" ? "filled" : "light"}
-                      color="pink"
-                      size="lg"
-                      aria-label={t("tabs.itinerary")}
-                      aria-pressed={listMode === "itinerary"}
-                      onClick={() => setListMode("itinerary")}
-                    >
-                      <FiMap size={18} />
-                    </ActionIcon>
-                  </Tooltip>
-                </Group>
-              )}
-
-              {isLayerSelectorOpen ? null : listMode === "locations" ? (
-                <>
-                  <TextInput
-                    label={t("search.locationLabel")}
+                  <SeichiMapSearchInput
+                    aria-label={t("search.locationLabel")}
                     placeholder={t("search.locationPlaceholder")}
-                    value={locationSearchQuery}
-                    onChange={(event) =>
-                      setLocationSearchQuery(event.target.value)
-                    }
+                    initialQuery={locationSearchQuery}
+                    onSearch={setLocationSearchQuery}
                     leftSection={<FiSearch size={16} />}
+                    className="min-w-0 flex-1"
                   />
+                  {visitFilterMenu}
+                </Group>
 
-                  <Paper
-                    withBorder
-                    radius="md"
-                    p="xs"
-                    className="min-h-0 flex-1 bg-white/60 dark:bg-gray-950/20"
-                  >
-                    <ScrollArea h="100%" offsetScrollbars scrollbarSize={6}>
-                      <Stack gap="sm">
-                        {loading ? (
-                          <Center py="xl">
-                            <Loader size="sm" color="pink" />
-                          </Center>
-                        ) : Object.keys(groupedLocations).length === 0 ? (
-                          <Text size="sm" c="dimmed" px="xs" py="sm">
-                            {t("list.emptyLocations")}
-                          </Text>
-                        ) : (
-                          Object.keys(groupedLocations)
-                            .sort((a, b) => a.localeCompare(b, htmlLocale))
-                            .map((folder) => (
-                              <Paper
-                                key={folder}
-                                radius="sm"
-                                p="xs"
-                                className="bg-primary-50/40 dark:bg-white/3"
-                              >
-                                <Stack gap={6}>
-                                  <Group justify="space-between" gap="xs">
-                                    <Badge variant="light">{folder}</Badge>
-                                    <Text size="xs" c="dimmed">
-                                      {t("list.layerProgress", {
-                                        done:
-                                          layerStatsByName.get(folder)?.done ??
-                                          0,
-                                        total:
-                                          layerStatsByName.get(folder)?.total ??
-                                          groupedLocations[folder].length,
-                                        percent: formatCompletionPercent(
-                                          layerStatsByName.get(folder)
-                                            ?.percent ?? 0,
-                                        ),
-                                      })}
-                                    </Text>
-                                  </Group>
-                                  <Stack gap={1}>
-                                    {groupedLocations[folder].map((item) => {
-                                      const visitedLocation =
-                                        isLocationVisited(item);
-                                      return (
-                                        <Box key={item.key}>
-                                          <NavLink
-                                            variant="light"
-                                            color={
-                                              visitedLocation ? "green" : "pink"
-                                            }
-                                            active={
-                                              selectedLocationId === item.id
-                                            }
-                                            onClick={() =>
-                                              showLocationOnMap(item)
-                                            }
-                                            label={item.name}
-                                            description={
-                                              item.description ? (
-                                                <Text
-                                                  size="xs"
-                                                  c="dimmed"
-                                                  lineClamp={1}
-                                                >
-                                                  {stripHtmlToLines(
-                                                    item.description,
-                                                  )}
-                                                </Text>
-                                              ) : undefined
-                                            }
-                                            leftSection={
-                                              <ThemeIcon
-                                                size={30}
-                                                radius="xl"
-                                                variant="light"
-                                                color={
-                                                  visitedLocation
-                                                    ? "green"
-                                                    : "pink"
-                                                }
-                                              >
-                                                <FiMapPin size={14} />
-                                              </ThemeIcon>
-                                            }
-                                            rightSection={
-                                              visitedLocation ? (
-                                                <Badge
-                                                  variant="light"
-                                                  color="green"
-                                                  size="xs"
-                                                >
-                                                  {t("list.visitedBadge")}
-                                                </Badge>
-                                              ) : null
-                                            }
-                                          />
-                                          {selectedLocationId === item.id
-                                            ? renderMobileLocationActions(item)
-                                            : null}
-                                        </Box>
-                                      );
-                                    })}
-                                  </Stack>
-                                </Stack>
-                              </Paper>
-                            ))
-                        )}
-                      </Stack>
-                    </ScrollArea>
-                  </Paper>
-                </>
-              ) : listMode === "nearby" ? (
-                <Stack gap="sm" className="min-h-0 flex-1">
-                  <Group justify="space-between" gap="xs">
-                    <Text size="sm" c="dimmed">
-                      {t("list.nearbySummary")}
-                    </Text>
+                <ScrollArea
+                  className="min-h-0 flex-1"
+                  h="100%"
+                  offsetScrollbars
+                  scrollbarSize={6}
+                >
+                  <Stack gap="sm">
+                    {loading ? (
+                      <Center py="xl">
+                        <Loader size="sm" color="pink" />
+                      </Center>
+                    ) : renderedLocationGroups.length === 0 ? (
+                      <Text size="sm" c="dimmed" px="xs" py="sm">
+                        {t("list.emptyLocations")}
+                      </Text>
+                    ) : (
+                      renderedLocationGroups.map(({ folder, items }) => (
+                        <Stack key={folder} gap={0}>
+                          <Group
+                            className={classes.layerHeader}
+                            justify="space-between"
+                            gap="xs"
+                            px="xs"
+                            py={6}
+                            wrap="nowrap"
+                          >
+                            <Text size="xs" fw={700} c="pink.7" lineClamp={1}>
+                              {folder}
+                            </Text>
+                            <Text size="xs" c="dimmed">
+                              {t("list.layerProgress", {
+                                done: layerStatsByName.get(folder)?.done ?? 0,
+                                total:
+                                  layerStatsByName.get(folder)?.total ??
+                                  groupedLocations[folder].length,
+                                percent: formatCompletionPercent(
+                                  layerStatsByName.get(folder)?.percent ?? 0,
+                                ),
+                              })}
+                            </Text>
+                          </Group>
+                          <Stack gap={0}>
+                            {items.map((item, index) => {
+                              const visitedLocation = isLocationVisited(item);
+                              const description = getRowDescription(
+                                item,
+                                items[index - 1],
+                              );
+                              return (
+                                <Box key={item.key}>
+                                  <NavLink
+                                    className={classes.navLink}
+                                    variant="light"
+                                    color="pink"
+                                    active={selectedLocationId === item.id}
+                                    onClick={() => showLocationOnMap(item)}
+                                    label={
+                                      <Text size="sm" lineClamp={2}>
+                                        {item.name}
+                                      </Text>
+                                    }
+                                    description={
+                                      description ? (
+                                        <Text
+                                          size="xs"
+                                          c="dimmed"
+                                          lineClamp={1}
+                                        >
+                                          {description}
+                                        </Text>
+                                      ) : undefined
+                                    }
+                                    rightSection={renderVisitMark(
+                                      visitedLocation,
+                                    )}
+                                  />
+                                  {selectedLocationId === item.id
+                                    ? renderMobileLocationActions(item)
+                                    : null}
+                                </Box>
+                              );
+                            })}
+                          </Stack>
+                        </Stack>
+                      ))
+                    )}
+                    {!loading && hasMoreLocations ? (
+                      <SeichiMapLoadMoreSentinel
+                        key={visibleLocationCount}
+                        onVisible={showMoreLocations}
+                      />
+                    ) : null}
+                  </Stack>
+                </ScrollArea>
+              </>
+            ) : listMode === "nearby" ? (
+              <Stack gap="sm" className="min-h-0 flex-1">
+                <Group justify="space-between" gap="xs">
+                  <Text size="sm" c="dimmed">
+                    {t("list.nearbySummary")}
+                  </Text>
+                  <Group gap="xs" wrap="nowrap">
                     {nearbyLocationStatus === "ready" ? (
                       <Badge variant="light" color="blue">
                         {t("list.nearbyCount", {
@@ -4116,287 +4664,317 @@ export default function SeichiMapCompleteClient({
                         })}
                       </Badge>
                     ) : null}
+                    {visitFilterMenu}
                   </Group>
+                </Group>
 
-                  {nearbyLocationStatus === "locating" ||
-                  nearbyLocationStatus === "idle" ? (
-                    <Center py="xl">
-                      <Stack gap="xs" align="center">
-                        <Loader size="sm" color="pink" />
-                        <Text size="sm" c="dimmed">
-                          {t("list.nearbyLoading")}
-                        </Text>
-                      </Stack>
-                    </Center>
-                  ) : nearbyLocationStatus === "unavailable" ? (
-                    <Alert
-                      color="orange"
-                      variant="light"
-                      icon={<FiAlertCircle size={16} />}
-                    >
-                      {t("currentLocation.unavailable")}
-                    </Alert>
-                  ) : nearbyLocations.length === 0 ? (
-                    <Text size="sm" c="dimmed">
-                      {t("list.emptyNearby")}
-                    </Text>
-                  ) : (
-                    <Paper
-                      withBorder
-                      radius="md"
-                      p="xs"
-                      className="min-h-0 flex-1 bg-white/60 dark:bg-gray-950/20"
-                    >
-                      <ScrollArea h="100%" offsetScrollbars scrollbarSize={6}>
-                        <Stack gap={1}>
-                          {nearbyLocations.map(
-                            ({ location: item, distanceMeters }) => {
-                              const visitedLocation = isLocationVisited(item);
-                              return (
-                                <Box key={item.key}>
+                {nearbyLocationStatus === "locating" ||
+                nearbyLocationStatus === "idle" ? (
+                  <Center py="xl">
+                    <Stack gap="xs" align="center">
+                      <Loader size="sm" color="pink" />
+                      <Text size="sm" c="dimmed">
+                        {t("list.nearbyLoading")}
+                      </Text>
+                    </Stack>
+                  </Center>
+                ) : nearbyLocationStatus === "unavailable" ? (
+                  <Alert
+                    color="orange"
+                    variant="light"
+                    icon={<FiAlertCircle size={16} />}
+                  >
+                    {t("currentLocation.unavailable")}
+                  </Alert>
+                ) : nearbyLocations.length === 0 ? (
+                  <Text size="sm" c="dimmed">
+                    {t("list.emptyNearby")}
+                  </Text>
+                ) : (
+                  <ScrollArea
+                    className="min-h-0 flex-1"
+                    h="100%"
+                    offsetScrollbars
+                    scrollbarSize={6}
+                  >
+                    <Stack gap={0}>
+                      {nearbyLocations.map(
+                        (
+                          { location: item, distanceMeters, bearingDegrees },
+                          index,
+                        ) => {
+                          const visitedLocation = isLocationVisited(item);
+                          const description = getRowDescription(
+                            item,
+                            nearbyLocations[index - 1]?.location,
+                          );
+                          return (
+                            <Box key={item.key}>
+                              <NavLink
+                                className={classes.navLink}
+                                variant="light"
+                                color="pink"
+                                active={selectedLocationId === item.id}
+                                onClick={() => showLocationOnMap(item)}
+                                label={
+                                  <Text size="sm" lineClamp={2}>
+                                    {item.name}
+                                  </Text>
+                                }
+                                description={
+                                  <Stack gap={0}>
+                                    <Text size="xs" c="dimmed" lineClamp={1}>
+                                      {getLocationLayerName(
+                                        item,
+                                        uncategorizedLayerName,
+                                      )}
+                                    </Text>
+                                    {description ? (
+                                      <Text size="xs" c="dimmed" lineClamp={1}>
+                                        {description}
+                                      </Text>
+                                    ) : null}
+                                  </Stack>
+                                }
+                                rightSection={
+                                  <Group gap={4} wrap="nowrap">
+                                    <Badge
+                                      variant="light"
+                                      color="blue"
+                                      aria-label={t("list.nearbyDirection", {
+                                        direction: t(
+                                          `list.directions.${getCompassDirection(bearingDegrees)}`,
+                                        ),
+                                        distance:
+                                          formatStraightLineDistance(
+                                            distanceMeters,
+                                          ),
+                                      })}
+                                      leftSection={
+                                        <FiArrowUp
+                                          size={12}
+                                          aria-hidden="true"
+                                          style={{
+                                            transform: `rotate(${bearingDegrees}deg)`,
+                                          }}
+                                        />
+                                      }
+                                    >
+                                      {formatStraightLineDistance(
+                                        distanceMeters,
+                                      )}
+                                    </Badge>
+                                    {renderVisitMark(visitedLocation)}
+                                  </Group>
+                                }
+                              />
+                              {selectedLocationId === item.id
+                                ? renderMobileLocationActions(item)
+                                : null}
+                            </Box>
+                          );
+                        },
+                      )}
+                    </Stack>
+                  </ScrollArea>
+                )}
+              </Stack>
+            ) : listMode === "itinerary" ? (
+              <SeichiMapItinerary
+                itinerary={itinerary}
+                locationsById={locationById}
+                onClear={clearItinerary}
+                onOpenLocation={openItineraryLocation}
+                onRemove={removeItineraryStop}
+                onReorder={reorderItineraryStops}
+                onToggle={toggleItineraryStop}
+                visitedLocationIds={visitedLocationIds}
+              />
+            ) : canViewVisitedList ? (
+              <Stack gap="sm" className="min-h-0 flex-1">
+                <SeichiMapSearchInput
+                  placeholder={t("search.visitedPlaceholder")}
+                  initialQuery={visitedSearchQuery}
+                  onSearch={setVisitedSearchQuery}
+                  leftSection={<FiSearch size={16} />}
+                />
+
+                {filteredVisited.length === 0 ? (
+                  <Text size="sm" c="dimmed">
+                    {t("list.emptyVisited")}
+                  </Text>
+                ) : (
+                  <ScrollArea
+                    className="min-h-0 flex-1"
+                    h="100%"
+                    offsetScrollbars
+                    scrollbarSize={6}
+                  >
+                    <Stack gap={0}>
+                      {visibleVisitedGroups.map(({ date, items }) => (
+                        <Stack key={date} gap={0}>
+                          <Group
+                            className={classes.layerHeader}
+                            justify="space-between"
+                            gap="xs"
+                            px="xs"
+                            py={6}
+                            wrap="nowrap"
+                          >
+                            <Group gap={6} wrap="nowrap">
+                              <FiCalendar
+                                size={12}
+                                color="var(--mantine-color-pink-7)"
+                                aria-hidden="true"
+                              />
+                              <Text size="xs" fw={700} c="pink.7">
+                                {date}
+                              </Text>
+                            </Group>
+                            <Text size="xs" c="dimmed">
+                              {t("list.count", { count: items.length })}
+                            </Text>
+                          </Group>
+                          {items.map((item) => {
+                            const location =
+                              locationById.get(item.locationId) ??
+                              locationByName.get(item.locationName);
+                            const postLink = getSeichiMapVisitPostLink(
+                              item.url,
+                            );
+                            const postLinkLabel = postLink?.isX
+                              ? t("popup.viewPostOnX")
+                              : t("list.openPostLink");
+                            const selected =
+                              Boolean(location) &&
+                              selectedLocationId === location?.id;
+                            return (
+                              <Box key={item.id}>
+                                <Box pos="relative">
                                   <NavLink
+                                    className={classes.navLink}
                                     variant="light"
-                                    color={visitedLocation ? "green" : "pink"}
-                                    active={selectedLocationId === item.id}
-                                    onClick={() => showLocationOnMap(item)}
-                                    label={item.name}
+                                    color="pink"
+                                    active={selected}
+                                    onClick={() => showVisitedItemOnMap(item)}
+                                    label={
+                                      <Text size="sm" lineClamp={2}>
+                                        {location?.name ?? item.locationName}
+                                      </Text>
+                                    }
                                     description={
-                                      <Stack gap={0}>
+                                      item.note ? (
                                         <Text
                                           size="xs"
                                           c="dimmed"
                                           lineClamp={1}
                                         >
-                                          {getLocationLayerName(
-                                            item,
-                                            uncategorizedLayerName,
-                                          )}
+                                          {item.note}
                                         </Text>
-                                        {item.description ? (
-                                          <Text
-                                            size="xs"
-                                            c="dimmed"
-                                            lineClamp={1}
-                                          >
-                                            {stripHtmlToLines(item.description)}
-                                          </Text>
-                                        ) : null}
-                                      </Stack>
+                                      ) : undefined
                                     }
-                                    leftSection={
-                                      <ThemeIcon
-                                        size={30}
-                                        radius="xl"
-                                        variant="light"
-                                        color={
-                                          visitedLocation ? "green" : "pink"
-                                        }
-                                      >
-                                        <FiMapPin size={14} />
-                                      </ThemeIcon>
-                                    }
+                                    // リンクのボタンは行に重ねて置くので、その分の幅を空ける
                                     rightSection={
-                                      <Badge variant="light" color="blue">
-                                        {formatStraightLineDistance(
-                                          distanceMeters,
-                                        )}
-                                      </Badge>
+                                      postLink ? <Box w={40} /> : undefined
                                     }
                                   />
-                                  {selectedLocationId === item.id
-                                    ? renderMobileLocationActions(item)
-                                    : null}
-                                </Box>
-                              );
-                            },
-                          )}
-                        </Stack>
-                      </ScrollArea>
-                    </Paper>
-                  )}
-                </Stack>
-              ) : listMode === "itinerary" ? (
-                <SeichiMapItinerary
-                  itinerary={itinerary}
-                  locationsById={locationById}
-                  onClear={clearItinerary}
-                  onOpenLocation={openItineraryLocation}
-                  onRemove={removeItineraryStop}
-                  onReorder={reorderItineraryStops}
-                  onToggle={toggleItineraryStop}
-                  visitedLocationIds={visitedLocationIds}
-                />
-              ) : canViewVisitedList ? (
-                <Stack gap="sm" className="min-h-0 flex-1">
-                  <Group justify="space-between" align="end">
-                    <Title order={3} size="h5">
-                      {recordedListTitle}
-                    </Title>
-                    <Badge variant="light" color="gray">
-                      {t("list.recordedCount", {
-                        visible: visibleVisited.length,
-                        total: filteredVisited.length,
-                      })}
-                    </Badge>
-                  </Group>
-
-                  <TextInput
-                    placeholder={t("search.visitedPlaceholder")}
-                    value={visitedSearchQuery}
-                    onChange={(event) =>
-                      setVisitedSearchQuery(event.target.value)
-                    }
-                    leftSection={<FiSearch size={16} />}
-                  />
-
-                  {filteredVisited.length === 0 ? (
-                    <Text size="sm" c="dimmed">
-                      {t("list.emptyVisited")}
-                    </Text>
-                  ) : (
-                    <Stack gap="sm" className="min-h-0 flex-1">
-                      <ScrollArea
-                        className="min-h-0 flex-1"
-                        h="100%"
-                        offsetScrollbars
-                        scrollbarSize={6}
-                      >
-                        <Stack gap="sm" pr="xs">
-                          {visibleVisited.map((item) => (
-                            <UnstyledButton
-                              key={item.id}
-                              component="div"
-                              role="button"
-                              tabIndex={0}
-                              onClick={() => onVisitedItemClick(item)}
-                              style={{ width: "100%", cursor: "pointer" }}
-                            >
-                              <Paper
-                                withBorder
-                                radius="md"
-                                p="sm"
-                                className="bg-white/80 dark:bg-white/3"
-                              >
-                                <Group
-                                  justify="space-between"
-                                  align="flex-start"
-                                  wrap="nowrap"
-                                >
-                                  <Stack gap={4} className="min-w-0 flex-1">
-                                    <Text fw={600} lineClamp={2}>
-                                      {locationById.get(item.locationId)
-                                        ?.name ?? item.locationName}
-                                    </Text>
-                                    <Group gap={6}>
-                                      <FiCalendar size={12} />
-                                      <Text size="xs" c="dimmed">
-                                        {new Date(
-                                          item.visitedAt,
-                                        ).toLocaleDateString(htmlLocale)}
-                                      </Text>
-                                    </Group>
-                                  </Stack>
-                                  {canEditVisits ? (
-                                    <Group gap={4} wrap="nowrap">
-                                      <Button
-                                        variant="subtle"
-                                        color="pink"
-                                        size="compact-sm"
-                                        aria-label={t("aria.edit")}
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          onEditVisited(item);
-                                        }}
-                                      >
-                                        <FiEdit3 size={14} />
-                                      </Button>
-                                      <Button
-                                        variant="subtle"
-                                        color="red"
-                                        size="compact-sm"
-                                        aria-label={t("aria.delete")}
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          void deleteVisited(item.id);
-                                        }}
-                                      >
-                                        <FiTrash2 size={14} />
-                                      </Button>
-                                    </Group>
+                                  {postLink ? (
+                                    <ActionIcon
+                                      component="a"
+                                      href={postLink.href}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      variant="subtle"
+                                      color="gray"
+                                      c={
+                                        postLink.isX
+                                          ? "var(--mantine-color-text)"
+                                          : "blue"
+                                      }
+                                      size={40}
+                                      className={classes.rowLink}
+                                      aria-label={postLinkLabel}
+                                      title={postLinkLabel}
+                                    >
+                                      {postLink.isX ? (
+                                        <FaXTwitter size={16} />
+                                      ) : (
+                                        <FiExternalLink size={16} />
+                                      )}
+                                    </ActionIcon>
                                   ) : null}
-                                </Group>
-                                {item.note ? (
-                                  <Text size="sm" mt="xs" lineClamp={3}>
-                                    {item.note}
-                                  </Text>
-                                ) : null}
-                                {item.url ? (
-                                  <Text
-                                    component="a"
-                                    href={item.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    size="xs"
-                                    c="blue"
-                                    mt={6}
-                                    onClick={(event) => event.stopPropagation()}
-                                  >
-                                    <FiExternalLink className="mr-1 inline" />
-                                    {t("list.openPostLink")}
-                                  </Text>
-                                ) : null}
-                              </Paper>
-                            </UnstyledButton>
-                          ))}
+                                </Box>
+                                {selected && location
+                                  ? renderMobileLocationActions(location)
+                                  : null}
+                              </Box>
+                            );
+                          })}
                         </Stack>
-                      </ScrollArea>
-
+                      ))}
                       {visibleVisitedCount < filteredVisited.length ? (
-                        <Button
-                          variant="light"
-                          color="gray"
-                          fullWidth
-                          onClick={() =>
-                            setVisibleVisitedCount(
-                              (current) => current + VISITED_PAGE_SIZE,
-                            )
-                          }
-                        >
-                          {t("list.loadMore", { count: VISITED_PAGE_SIZE })}
-                        </Button>
+                        <SeichiMapLoadMoreSentinel
+                          key={visibleVisitedCount}
+                          onVisible={showMoreVisited}
+                        />
                       ) : null}
                     </Stack>
-                  )}
-                </Stack>
-              ) : (
-                <Alert color="pink" variant="light">
-                  {t("alerts.loginRequired")}
-                  <div className="mt-2 -ml-1.5">
-                    {!isSignedIn ? (
-                      <Button
-                        color="pink"
-                        size="xs"
-                        className="ml-2"
-                        leftSection={<FiLogIn size={14} />}
-                        onClick={() =>
-                          void signIn("google", { callbackUrl: "/seichi-map" })
-                        }
-                      >
-                        {t("alerts.login")}
-                      </Button>
-                    ) : null}
-                  </div>
-                </Alert>
-              )}
-            </Stack>
-          </Paper>
-        </Grid.Col>
-      </Grid>
+                  </ScrollArea>
+                )}
+              </Stack>
+            ) : (
+              <Alert color="pink" variant="light">
+                {t("alerts.loginRequired")}
+                <div className="mt-2 -ml-1.5">
+                  {!isSignedIn ? (
+                    <Button
+                      color="pink"
+                      size="xs"
+                      className="ml-2"
+                      leftSection={<FiLogIn size={14} />}
+                      onClick={() =>
+                        void signIn("google", { callbackUrl: "/seichi-map" })
+                      }
+                    >
+                      {t("alerts.login")}
+                    </Button>
+                  ) : null}
+                </div>
+              </Alert>
+            )}
+          </Stack>
+        </Paper>
+      </div>
+
+      <SeichiMapLayerDialog
+        opened={isLayerDialogOpen}
+        onClose={() => setIsLayerDialogOpen(false)}
+        layers={layerNames.map((layerName) => {
+          const layerStats = layerStatsByName.get(layerName) ?? {
+            total: 0,
+            done: 0,
+            percent: 0,
+          };
+          return {
+            name: layerName,
+            visible: !hiddenLayerNameSet.has(layerName),
+            progressLabel: t("list.layerProgress", {
+              done: layerStats.done,
+              total: layerStats.total,
+              percent: formatCompletionPercent(layerStats.percent),
+            }),
+          };
+        })}
+        onToggle={toggleLayerVisibility}
+        onShowAll={showAllLayers}
+        onHideAll={hideAllLayers}
+      />
 
       <Modal
         opened={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
         title={t("profile.title")}
+        fullScreen={Boolean(isSmallScreen)}
         centered
       >
         <Stack gap="sm">
@@ -4405,7 +4983,7 @@ export default function SeichiMapCompleteClient({
           </Text>
           <SeichiMapNicknameSettingsFields
             nickname={profileNickname}
-            onNicknameChange={setProfileNickname}
+            onNicknameChange={updateProfileNicknameDraft}
             showNicknameInRanking={showNicknameInRanking}
             onShowNicknameInRankingChange={setShowNicknameInRanking}
           />
@@ -4436,6 +5014,7 @@ export default function SeichiMapCompleteClient({
         opened={showShareModal}
         onClose={() => setShowShareModal(false)}
         title={t("share.title")}
+        fullScreen={Boolean(isSmallScreen)}
         centered
       >
         <Stack gap="sm">
@@ -4444,7 +5023,7 @@ export default function SeichiMapCompleteClient({
           </Text>
           <SeichiMapNicknameSettingsFields
             nickname={profileNickname}
-            onNicknameChange={setProfileNickname}
+            onNicknameChange={updateProfileNicknameDraft}
             showNicknameInRanking={showNicknameInRanking}
             onShowNicknameInRankingChange={setShowNicknameInRanking}
             showShareNotice

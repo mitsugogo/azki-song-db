@@ -1606,6 +1606,23 @@
     "ranking": {
       "open": "Rankings"
     },
+    "filter": {
+      "label": "Locations to show",
+      "all": "All",
+      "unvisited": "Not visited {count}",
+      "visited": "Visited {count}"
+    },
+    "quickRecord": {
+      "saved": "Visit recorded",
+      "undo": "Undo",
+      "addNote": "Add a note"
+    },
+    "sheet": {
+      "toggle": "Toggle panel"
+    },
+    "admin": {
+      "toggle": "Admin tools"
+    },
     "usage": {
       "userCount": "{count} people using the map"
     },
@@ -1688,16 +1705,24 @@
       "count": "{count} items",
       "layerProgress": "{done} / {total} ({percent}%)",
       "visitedBadge": "Visited",
-      "recordedTitle": "Recorded",
-      "sharedRecordedTitle": "{nickname}'s visited locations",
-      "recordedCount": "{visible} / {total} items",
+      "unvisitedBadge": "Not visited",
       "emptyVisited": "No visits recorded yet.",
       "nearbyLoading": "Getting your current location...",
       "nearbySummary": "Within 10 km, nearest first",
       "nearbyCount": "{count} locations",
+      "nearbyDirection": "{distance} to the {direction}",
+      "directions": {
+        "n": "north",
+        "ne": "northeast",
+        "e": "east",
+        "se": "southeast",
+        "s": "south",
+        "sw": "southwest",
+        "w": "west",
+        "nw": "northwest"
+      },
       "emptyNearby": "No locations found within 10 km.",
-      "openPostLink": "Open post link",
-      "loadMore": "Show {count} more"
+      "openPostLink": "Open post link"
     },
     "popup": {
       "uniqueVisitors": "Visited by {count} people",
@@ -1715,6 +1740,10 @@
       "addToItinerary": "Add to itinerary",
       "inItinerary": "Added to itinerary",
       "recordVisit": "Record visit",
+      "recordWithDetails": "Record with date & note",
+      "viewPost": "View post",
+      "viewPostOnX": "View post on X",
+      "openLink": "Open link",
       "editVisit": "Edit visit",
       "deleteVisited": "Delete visited status"
     },
@@ -1758,10 +1787,6 @@
       "clearItinerary": "Delete all planned stops?",
       "stopSharing": "Stop publishing your visit status? The shared URL will no longer work. Your nickname and ranking visibility setting will be kept."
     },
-    "aria": {
-      "edit": "Edit",
-      "delete": "Delete"
-    },
     "errors": {
       "locationsFetchFailed": "Failed to load the seichi map",
       "visitedFetchFailed": "Failed to load visit logs",
@@ -1793,12 +1818,16 @@
     "loading": "Loading rankings...",
     "error": "Failed to load rankings.",
     "anonymousVisitor": "Passerby Pioneer (nickname private)",
+    "backToMap": "Back to map",
+    "showMore": "Show more",
+    "tabs": {
+      "visitors": "Pioneers",
+      "locations": "Locations"
+    },
     "locations": {
       "title": "Most Visited Locations",
       "unit": "people",
       "visited": "Visited",
-      "openSeichiMap": "Seichi Map",
-      "openGoogleMap": "Google Map",
       "attribution": "Address information: Geospatial Information Authority of Japan (reverse geocoder and municipality data)",
       "empty": "No locations have been visited yet."
     },
@@ -1806,6 +1835,7 @@
       "title": "Pioneers with Most Visits",
       "nicknameNotice": "Nicknames are displayed only for people who make them public in rankings.",
       "unit": "visits",
+      "selfRank": "You: #{rank}",
       "empty": "No visits have been recorded yet."
     }
   },
