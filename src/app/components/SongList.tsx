@@ -300,9 +300,6 @@ const SongsList = ({
     ? "flex w-full h-full overflow-hidden items-stretch bg-white dark:bg-gray-900"
     : "flex w-full h-full overflow-hidden items-stretch";
 
-  const overlayScrollStyle = isInOverlay
-    ? { height: "calc(90vh - 88px)", contain: "strict" }
-    : { contain: "strict" };
   const showYearPager = songs.length > 15 && !isPlaylistMode;
 
   return (
@@ -311,9 +308,10 @@ const SongsList = ({
         <ScrollArea
           viewportRef={parentRef}
           id="song-list-scrollbar"
-          className="h-full overflow-y-auto focus:outline-0 grow self-stretch"
+          className="h-full focus:outline-0 grow self-stretch"
           viewportProps={{
-            style: overlayScrollStyle,
+            // 高さは親要素に合わせる。固定値にすると親からはみ出し、外側もスクロールしてしまう
+            style: { contain: "strict" },
           }}
           style={{
             contain: "strict",
