@@ -1736,6 +1736,9 @@
       "inItinerary": "旅程に追加済み",
       "recordVisit": "訪問を記録",
       "recordWithDetails": "日付・メモ付きで記録",
+      "viewPost": "投稿を見る",
+      "viewPostOnX": "Xの投稿を見る",
+      "openLink": "リンクを開く",
       "editVisit": "訪問を編集",
       "deleteVisited": "訪問済を削除"
     },

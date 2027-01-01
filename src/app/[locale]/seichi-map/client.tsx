@@ -149,6 +149,10 @@ import {
   saveSeichiMapVisitFilter,
   type SeichiMapVisitFilter,
 } from "./visitFilter";
+import {
+  createSeichiMapVisitPostLinkElement,
+  getSeichiMapVisitPostLink,
+} from "./visitPostLink";
 import { SeichiMapIdentityAdmin } from "./SeichiMapIdentityAdmin";
 import { SeichiMapSearchInput } from "./SeichiMapSearchInput";
 import { SeichiMapLoadMoreSentinel } from "./SeichiMapLoadMoreSentinel";
@@ -2949,9 +2953,24 @@ export default function SeichiMapCompleteClient({
         visitedStatus.style.fontWeight = "700";
         visitedStatus.style.marginTop = "10px";
         visitedStatus.style.paddingTop = "8px";
-        visitedStatus.textContent = visitedDateLabel
+        visitedStatus.className = "seichi-map-popup__visited";
+        const visitedLabel = document.createElement("span");
+        visitedLabel.textContent = visitedDateLabel
           ? t("popup.visitedAt", { date: visitedDateLabel })
           : t("popup.visited");
+        visitedStatus.appendChild(visitedLabel);
+        const postLink = getSeichiMapVisitPostLink(visitedItem.url);
+        if (postLink) {
+          visitedStatus.appendChild(
+            createSeichiMapVisitPostLinkElement(postLink, {
+              text: postLink.isX ? t("popup.viewPost") : t("popup.openLink"),
+              accessibleLabel: postLink.isX
+                ? t("popup.viewPostOnX")
+                : t("popup.openLink"),
+              icon: postLink.isX ? createXLogoIconElement() : undefined,
+            }),
+          );
+        }
         body.appendChild(visitedStatus);
       }
 
@@ -3818,10 +3837,43 @@ export default function SeichiMapCompleteClient({
   const renderMobileLocationActions = (location: LocationOption) => {
     const visitedItem = getVisitedItemForLocation(location);
     const isInItinerary = itineraryLocationIds.has(location.id);
+    const postLink = getSeichiMapVisitPostLink(visitedItem?.url);
+    const visitedDateLabel = formatVisitedDateLabel(
+      visitedItem?.visitedAt ?? "",
+    );
 
     // ボトムシート表示（lg 未満）の間は、地図のポップアップがシートの陰に入るので、行の下にも操作を出す。
     return (
       <Stack className="seichi-map-list-actions" gap={4} hiddenFrom="lg" p="xs">
+        {postLink ? (
+          <Group justify="space-between" gap="xs" wrap="nowrap">
+            <Text size="sm" fw={700} c="pink.7">
+              {visitedDateLabel
+                ? t("popup.visitedAt", { date: visitedDateLabel })
+                : t("popup.visited")}
+            </Text>
+            <Button
+              component="a"
+              href={postLink.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="default"
+              size="xs"
+              aria-label={
+                postLink.isX ? t("popup.viewPostOnX") : t("popup.openLink")
+              }
+              leftSection={
+                postLink.isX ? (
+                  <FaXTwitter size={14} aria-hidden="true" />
+                ) : (
+                  <FiExternalLink size={14} aria-hidden="true" />
+                )
+              }
+            >
+              {postLink.isX ? t("popup.viewPost") : t("popup.openLink")}
+            </Button>
+          </Group>
+        ) : null}
         <div className="seichi-map-primary-actions">
           {!isSharedView ? (
             visitedItem ? (
@@ -4787,50 +4839,71 @@ export default function SeichiMapCompleteClient({
                             const location =
                               locationById.get(item.locationId) ??
                               locationByName.get(item.locationName);
+                            const postLink = getSeichiMapVisitPostLink(
+                              item.url,
+                            );
+                            const postLinkLabel = postLink?.isX
+                              ? t("popup.viewPostOnX")
+                              : t("list.openPostLink");
                             const selected =
                               Boolean(location) &&
                               selectedLocationId === location?.id;
                             return (
                               <Box key={item.id}>
-                                <NavLink
-                                  className={classes.navLink}
-                                  variant="light"
-                                  color="pink"
-                                  active={selected}
-                                  onClick={() => showVisitedItemOnMap(item)}
-                                  label={
-                                    <Text size="sm" lineClamp={2}>
-                                      {location?.name ?? item.locationName}
-                                    </Text>
-                                  }
-                                  description={
-                                    item.note ? (
-                                      <Text size="xs" c="dimmed" lineClamp={1}>
-                                        {item.note}
+                                <Box pos="relative">
+                                  <NavLink
+                                    className={classes.navLink}
+                                    variant="light"
+                                    color="pink"
+                                    active={selected}
+                                    onClick={() => showVisitedItemOnMap(item)}
+                                    label={
+                                      <Text size="sm" lineClamp={2}>
+                                        {location?.name ?? item.locationName}
                                       </Text>
-                                    ) : undefined
-                                  }
-                                  rightSection={
-                                    item.url ? (
-                                      <ActionIcon
-                                        component="a"
-                                        href={item.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        variant="subtle"
-                                        color="blue"
-                                        size="lg"
-                                        aria-label={t("list.openPostLink")}
-                                        title={t("list.openPostLink")}
-                                        onClick={(event: React.MouseEvent) =>
-                                          event.stopPropagation()
-                                        }
-                                      >
+                                    }
+                                    description={
+                                      item.note ? (
+                                        <Text
+                                          size="xs"
+                                          c="dimmed"
+                                          lineClamp={1}
+                                        >
+                                          {item.note}
+                                        </Text>
+                                      ) : undefined
+                                    }
+                                    // リンクのボタンは行に重ねて置くので、その分の幅を空ける
+                                    rightSection={
+                                      postLink ? <Box w={40} /> : undefined
+                                    }
+                                  />
+                                  {postLink ? (
+                                    <ActionIcon
+                                      component="a"
+                                      href={postLink.href}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      variant="subtle"
+                                      color="gray"
+                                      c={
+                                        postLink.isX
+                                          ? "var(--mantine-color-text)"
+                                          : "blue"
+                                      }
+                                      size={40}
+                                      className={classes.rowLink}
+                                      aria-label={postLinkLabel}
+                                      title={postLinkLabel}
+                                    >
+                                      {postLink.isX ? (
+                                        <FaXTwitter size={16} />
+                                      ) : (
                                         <FiExternalLink size={16} />
-                                      </ActionIcon>
-                                    ) : undefined
-                                  }
-                                />
+                                      )}
+                                    </ActionIcon>
+                                  ) : null}
+                                </Box>
                                 {selected && location
                                   ? renderMobileLocationActions(location)
                                   : null}
