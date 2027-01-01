@@ -7,9 +7,10 @@ import SongsList, { getGridCols, areSongsEqual } from "../SongList";
 // Mock Mantine's ScrollArea to a basic div that forwards the viewportRef
 vi.mock("@mantine/core", () => {
   return {
-    ScrollArea: ({ children, viewportRef, ...rest }: any) => (
+    ScrollArea: ({ children, viewportRef, viewportProps, ...rest }: any) => (
       <div
         {...rest}
+        data-viewport-height={viewportProps?.style?.height}
         ref={(node) => {
           if (typeof viewportRef === "function") {
             viewportRef(node);
@@ -39,8 +40,10 @@ const mockVirtualizer = {
   measureElement: vi.fn(),
 };
 
+const useVirtualizerMock = vi.fn((_options: any) => mockVirtualizer);
+
 vi.mock("@tanstack/react-virtual", () => ({
-  useVirtualizer: () => mockVirtualizer,
+  useVirtualizer: (options: any) => useVirtualizerMock(options),
 }));
 
 vi.mock("../SongListItem", () => {
@@ -122,6 +125,7 @@ const renderSongList = (
     currentSong: Song | null;
     hideFuture: boolean;
     isPlaylistMode: boolean;
+    isInOverlay: boolean;
   }>,
 ) => {
   // 仮想アイテムをsongsの長さに合わせて設定
@@ -140,6 +144,7 @@ const renderSongList = (
       currentSong={options?.currentSong ?? null}
       changeCurrentSong={vi.fn()}
       isPlaylistMode={options?.isPlaylistMode ?? false}
+      isInOverlay={options?.isInOverlay ?? false}
     />,
   );
 };
@@ -210,6 +215,34 @@ describe("SongsList", () => {
     expect(screen.getByTestId("year-pager")).toBeInTheDocument();
     expect(screen.getAllByTestId("song-list-item")).toHaveLength(16);
   });
+
+  it.each([false, true])(
+    "keeps the viewport as the only scroll container (isInOverlay: %s)",
+    (isInOverlay) => {
+      renderSongList([createSong({ title: "Song" })], { isInOverlay });
+
+      const scrollArea = document.getElementById("song-list-scrollbar");
+      // 外側はスクロールさせず、ビューポートの高さは親要素に合わせる
+      expect(scrollArea).toHaveClass("h-full");
+      expect(scrollArea).not.toHaveClass("overflow-y-auto");
+      expect(scrollArea).not.toHaveAttribute("data-viewport-height");
+    },
+  );
+
+  it.each([
+    { width: 500, rowHeight: 63, gap: 8 },
+    { width: 1280, rowHeight: 220, gap: 0 },
+  ])(
+    "estimates rows as $rowHeight px with a $gap px gap at $width px",
+    ({ width, rowHeight, gap }) => {
+      window.innerWidth = width;
+      renderSongList([createSong({ title: "Song" })]);
+
+      const options = useVirtualizerMock.mock.lastCall?.[0];
+      expect(options.estimateSize(0)).toBe(rowHeight);
+      expect(options.gap).toBe(gap);
+    },
+  );
 
   it("hides the YearPager when there are not enough songs", async () => {
     const songs = Array.from({ length: 5 }, (_, index) =>
