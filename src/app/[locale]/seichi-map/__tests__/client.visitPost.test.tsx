@@ -176,4 +176,45 @@ describe("訪問記録の X の投稿を開くボタン", () => {
       }),
     ).toBeNull();
   });
+
+  it("操作欄は押した行の記録を使い、リンクの無い記録ではリンクの入力欄を開ける", async () => {
+    window.history.replaceState(null, "", "/seichi-map");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/seichi-map/locations")) {
+          return Response.json([location("a", "二度訪れた場所")]);
+        }
+        if (url.includes("/api/seichi-map/visited")) {
+          return Response.json({
+            items: [
+              { ...visit("a", "二度訪れた場所", POST_URL), id: "new" },
+              { ...visit("a", "二度訪れた場所", ""), id: "old" },
+            ],
+          });
+        }
+        return Response.json([]);
+      }),
+    );
+    render(
+      <MantineProvider>
+        <SeichiMapCompleteClient isSignedIn initialShareId={null} />
+      </MantineProvider>,
+    );
+
+    fireEvent.click(await screen.findByLabelText("tabs.visited"));
+    const rows = await screen.findAllByText("二度訪れた場所");
+    fireEvent.click(rows[0]);
+
+    // リンクのある行の下には「投稿を見る」、リンクの無い行の下には「リンクを追加」が出る
+    expect(
+      (await screen.findByText("popup.viewPost")).closest("a"),
+    ).toHaveAttribute("href", POST_URL);
+    fireEvent.click(screen.getByText("popup.addPostLink"));
+    expect(await screen.findByLabelText("modal.urlLabel")).toHaveAttribute(
+      "data-autofocus",
+      "true",
+    );
+  });
 });

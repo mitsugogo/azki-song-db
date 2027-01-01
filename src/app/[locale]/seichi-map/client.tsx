@@ -1496,6 +1496,7 @@ export default function SeichiMapCompleteClient({
   const [lastVisitedDate, setLastVisitedDate] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [visitUrl, setVisitUrl] = useState("");
+  const [focusVisitUrl, setFocusVisitUrl] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [recordModalPortalTarget, setRecordModalPortalTarget] =
     useState<HTMLElement | null>(null);
@@ -2791,7 +2792,12 @@ export default function SeichiMapCompleteClient({
   }, [clearHoveredLocationPreview]);
 
   const openRecordModal = useCallback(
-    (location: LocationOption, visitedItem?: VisitedItem) => {
+    (
+      location: LocationOption,
+      visitedItem?: VisitedItem,
+      options?: { focusUrl?: boolean },
+    ) => {
+      setFocusVisitUrl(options?.focusUrl ?? false);
       setRecordModalPortalTarget(
         getGoogleMapFullscreenPortalTarget(mapElementRef.current),
       );
@@ -2859,13 +2865,17 @@ export default function SeichiMapCompleteClient({
   );
 
   const recordLocationVisit = useCallback(
-    (location: LocationOption, visitedItem?: VisitedItem) => {
+    (
+      location: LocationOption,
+      visitedItem?: VisitedItem,
+      options?: { focusUrl?: boolean },
+    ) => {
       if (!isSignedIn) {
         void signIn("google", { callbackUrl: "/seichi-map" });
         return;
       }
 
-      openRecordModal(location, visitedItem);
+      openRecordModal(location, visitedItem, options);
     },
     [isSignedIn, openRecordModal],
   );
@@ -3834,8 +3844,11 @@ export default function SeichiMapCompleteClient({
     }
   }, [t]);
 
-  const renderMobileLocationActions = (location: LocationOption) => {
-    const visitedItem = getVisitedItemForLocation(location);
+  // 訪問済の一覧からは、押した行の記録をそのまま渡す（同じ場所の別の記録を開かないように）
+  const renderMobileLocationActions = (
+    location: LocationOption,
+    visitedItem = getVisitedItemForLocation(location),
+  ) => {
     const isInItinerary = itineraryLocationIds.has(location.id);
     const postLink = getSeichiMapVisitPostLink(visitedItem?.url);
     const visitedDateLabel = formatVisitedDateLabel(
@@ -3947,6 +3960,24 @@ export default function SeichiMapCompleteClient({
             {t("popup.googleMaps")}
             <FiExternalLink size={11} aria-hidden="true" />
           </Anchor>
+
+          {canEditVisits && visitedItem && !postLink ? (
+            <Anchor
+              component="button"
+              type="button"
+              size="xs"
+              fw={600}
+              c="dimmed"
+              underline="hover"
+              className="inline-flex items-center gap-1"
+              onClick={() =>
+                recordLocationVisit(location, visitedItem, { focusUrl: true })
+              }
+            >
+              <FaXTwitter size={11} aria-hidden="true" />
+              {t("popup.addPostLink")}
+            </Anchor>
+          ) : null}
 
           {canEditVisits && visitedItem ? (
             <Anchor
@@ -4905,7 +4936,7 @@ export default function SeichiMapCompleteClient({
                                   ) : null}
                                 </Box>
                                 {selected && location
-                                  ? renderMobileLocationActions(location)
+                                  ? renderMobileLocationActions(location, item)
                                   : null}
                               </Box>
                             );
@@ -5148,6 +5179,7 @@ export default function SeichiMapCompleteClient({
               label={t("modal.urlLabel")}
               placeholder={t("modal.urlPlaceholder")}
               type="url"
+              data-autofocus={focusVisitUrl || undefined}
               value={visitUrl}
               onChange={(event) =>
                 handleVisitUrlChange(
