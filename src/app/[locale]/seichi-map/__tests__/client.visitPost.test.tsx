@@ -11,7 +11,7 @@ import {
 } from "vitest";
 
 const { useAdminMode, popupContents } = vi.hoisted(() => ({
-  useAdminMode: vi.fn(() => ({ enabled: false })),
+  useAdminMode: vi.fn(() => ({ enabled: false, seichiMapEnabled: false })),
   popupContents: [] as HTMLElement[],
 }));
 
@@ -69,6 +69,14 @@ import SeichiMapCompleteClient from "../client";
 const SHARE_ID = "11111111-1111-4111-8111-111111111111";
 const POST_URL = "https://x.com/example/status/1234567890123456789";
 
+/** バッジの同期前と同じ応答。この画面のテストではバッジを出さない */
+const ACHIEVEMENTS_NOT_READY = {
+  ready: false,
+  profile: null,
+  items: [],
+  unseen: [],
+};
+
 const location = (id: string, name: string) => ({
   id,
   folder: "レイヤー",
@@ -112,6 +120,9 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("/achievements")) {
+        return Response.json(ACHIEVEMENTS_NOT_READY);
+      }
       if (url.includes("/api/seichi-map/locations")) {
         return Response.json([
           location("a", "投稿がある場所"),
@@ -183,6 +194,9 @@ describe("訪問記録の X の投稿を開くボタン", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
+        if (url.includes("/achievements")) {
+          return Response.json(ACHIEVEMENTS_NOT_READY);
+        }
         if (url.includes("/api/seichi-map/locations")) {
           return Response.json([location("a", "二度訪れた場所")]);
         }

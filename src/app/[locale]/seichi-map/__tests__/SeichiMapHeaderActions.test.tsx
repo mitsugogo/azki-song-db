@@ -5,6 +5,7 @@ import jaMessages from "@/messages/ja.json";
 
 vi.mock("@mantine/core", () => {
   const Group = ({ children }: any) => <div>{children}</div>;
+  const Box = ({ children }: any) => <div>{children}</div>;
   const Badge = ({ children }: any) => <span>{children}</span>;
   const Tooltip = ({ children, label, opened }: any) => (
     <>
@@ -28,7 +29,7 @@ vi.mock("@mantine/core", () => {
     component: Component = "button",
     ...props
   }: any) => <Component {...props}>{children}</Component>;
-  return { ActionIcon, Badge, Button, Group, Tooltip };
+  return { ActionIcon, Badge, Box, Button, Group, Tooltip };
 });
 
 import {
@@ -128,6 +129,41 @@ describe("SeichiMapHeaderActions", () => {
     ]) {
       expect(control).toHaveTextContent("");
     }
+  });
+
+  it("プレイヤーカードは lg 以上のヘッダーの先頭に置き、共有マップでも表示する", () => {
+    const card = <button type="button">player-card</button>;
+    const { container, rerender } = render(
+      <SeichiMapHeaderActions
+        isSharedView={false}
+        playerCard={card}
+        onOpenSettings={vi.fn()}
+        onOpenShare={vi.fn()}
+      />,
+    );
+
+    // lg 以上でだけ見えるように Box で包んでいる。lg 未満は要約帯に出す
+    expect(Array.from(container.firstElementChild?.children ?? [])).toEqual([
+      screen.getByRole("button", { name: "player-card" }).parentElement,
+      screen.getByRole("link", { name: "ranking.open" }),
+      screen.getByRole("button", { name: "share.open" }),
+      screen.getByRole("button", { name: "profile.open" }),
+    ]);
+
+    rerender(
+      <SeichiMapHeaderActions
+        isSharedView
+        playerCard={card}
+        onOpenSettings={vi.fn()}
+        onOpenShare={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "player-card" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "share.open" }),
+    ).not.toBeInTheDocument();
   });
 
   it("共有マップでは編集操作を隠してランキングだけを残す", () => {

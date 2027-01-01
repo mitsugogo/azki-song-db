@@ -27,7 +27,7 @@ export type SeichiMapLocationVisitorSummary = {
 };
 
 export type SeichiMapVisitorRankingItem = {
-  /** サーバー内で自分の行を見分けるためだけに使う。レスポンスには含めない。 */
+  /** サーバー内でバッジ状況を引くためだけに使う。レスポンスには含めない。 */
   userId: string;
   nickname: string | null;
   visitCount: number;
@@ -250,6 +250,25 @@ export async function loadSeichiMapVisitorRanking(
     nickname,
     visitCount: Number(visitCount),
   }));
+}
+
+/**
+ * ランキングに出すニックネーム。ランキングへの公開を断っている人とプロフィールのない人は含めない。
+ */
+export async function loadSeichiMapRankingNicknames(
+  userIds: readonly string[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return new Map();
+  const profiles = await prisma.seichiMapProfile.findMany({
+    where: { userId: { in: ids }, showNicknameInRanking: true },
+    select: { userId: true, nickname: true },
+  });
+  return new Map(
+    profiles.flatMap(({ userId, nickname }) =>
+      nickname ? [[userId, nickname] as const] : [],
+    ),
+  );
 }
 
 export async function createSeichiMapVisited(

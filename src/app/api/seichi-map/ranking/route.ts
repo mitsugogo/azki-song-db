@@ -12,6 +12,9 @@ import {
 import { getOptionalServerSession } from "@/app/lib/authSession";
 import { NextResponse } from "next/server";
 import { loadSeichiMapIdentityRegistry } from "@/app/lib/server/seichiMapIdentityRegistry";
+import { loadSeichiMapRankingBadges } from "@/app/lib/server/seichiMapAchievements";
+import { loadSeichiMapShareIdsByUserIds } from "@/app/lib/seichiMapShareSheet";
+import type { SeichiMapRankingBadge } from "@/app/types/seichiMapAchievements";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +50,21 @@ export async function GET() {
     const visitors = await loadSeichiMapVisitorRanking(
       currentLocations.map((location) => location.id),
     );
+    // バッジの集計に失敗してもランキング自体は返す。
+    const badgesRequest = loadSeichiMapRankingBadges(
+      visitors.map(({ userId }) => userId),
+    ).catch<Map<string, SeichiMapRankingBadge>>((error) => {
+      console.error("Failed to load seichi map ranking badges", error);
+      return new Map();
+    });
+    // ニックネームを公開していて共有マップを作った人だけ、ランキングから共有マップを開けるようにする。
+    // 匿名の人の共有マップにはニックネームが出るので、つなぐと誰か分かってしまう。
+    const shareIdsRequest = loadSeichiMapShareIdsByUserIds(
+      visitors.filter(({ nickname }) => nickname).map(({ userId }) => userId),
+    ).catch<Map<string, string>>((error) => {
+      console.error("Failed to load seichi map shares for ranking", error);
+      return new Map();
+    });
     const rankedLocations = locationRows
       .flatMap((row) => {
         const location = locationsById.get(row.locationId);
@@ -96,6 +114,10 @@ export async function GET() {
       uniqueVisitorCount: location.uniqueVisitorCount,
     }));
 
+    const [badges, shareIds] = await Promise.all([
+      badgesRequest,
+      shareIdsRequest,
+    ]);
     // 自分の行を強調するための印。セッションが取れなくてもランキングは返す。
     const selfUserId = await getOptionalServerSession()
       .then((session) => session?.user?.id ?? null)
@@ -104,12 +126,19 @@ export async function GET() {
     return NextResponse.json(
       {
         locations,
-        // userId は自分の行の照合にだけ使い、レスポンスには含めない。
-        visitors: visitors.map(({ userId, nickname, visitCount }) => ({
-          nickname,
-          visitCount,
-          isSelf: selfUserId !== null && userId === selfUserId,
-        })),
+        // userId は内部の照合にだけ使い、レスポンスには含めない。
+        visitors: visitors.map(({ userId, nickname, visitCount }) => {
+          const shareId = nickname ? shareIds.get(userId) : undefined;
+          return {
+            nickname,
+            visitCount,
+            achievement: badges.get(userId) ?? null,
+            isSelf: selfUserId !== null && userId === selfUserId,
+            sharedMapUrl: shareId
+              ? `/seichi-map?share=${encodeURIComponent(shareId)}`
+              : null,
+          };
+        }),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

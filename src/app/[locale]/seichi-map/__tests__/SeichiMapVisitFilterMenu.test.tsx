@@ -1,7 +1,10 @@
 import { MantineProvider } from "@mantine/core";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { SeichiMapVisitFilterMenu } from "../SeichiMapVisitFilterMenu";
+import {
+  SeichiMapVisitFilterMenu,
+  type SeichiMapBadgeFilterControls,
+} from "../SeichiMapVisitFilterMenu";
 import type { SeichiMapVisitFilter } from "../visitFilter";
 
 beforeAll(() => {
@@ -23,7 +26,10 @@ const options = [
   { value: "visited", label: "訪問済 255" },
 ] satisfies { value: SeichiMapVisitFilter; label: string }[];
 
-const renderMenu = (value: SeichiMapVisitFilter = "all") => {
+const renderMenu = (
+  value: SeichiMapVisitFilter = "all",
+  badge?: SeichiMapBadgeFilterControls,
+) => {
   const onChange = vi.fn();
   render(
     <MantineProvider>
@@ -32,6 +38,7 @@ const renderMenu = (value: SeichiMapVisitFilter = "all") => {
         onChange={onChange}
         options={options}
         label="表示する地点"
+        badge={badge}
       />
     </MantineProvider>,
   );
@@ -66,5 +73,49 @@ describe("SeichiMapVisitFilterMenu", () => {
     // 現在の項目だけ右側にチェックのアイコンを持つ
     expect(items[2].querySelector("svg")).not.toBeNull();
     expect(items[0].querySelector("svg")).toBeNull();
+  });
+
+  it("バッジで絞り込む項目を出し、押すとバッジ選択を開く", async () => {
+    const onPick = vi.fn();
+    renderMenu("all", {
+      active: false,
+      pickLabel: "バッジで絞り込む",
+      clearLabel: "バッジの絞り込みを解除",
+      onPick,
+      onClear: vi.fn(),
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "表示する地点" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", {
+        name: "バッジで絞り込む",
+      }),
+    );
+
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("menuitem", { name: "バッジの絞り込みを解除" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("バッジで絞り込み中は解除の項目を出す", async () => {
+    const onClear = vi.fn();
+    renderMenu("all", {
+      active: true,
+      pickLabel: "バッジで絞り込む",
+      clearLabel: "バッジの絞り込みを解除",
+      onClear,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "表示する地点" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "バッジの絞り込みを解除" }),
+    );
+
+    expect(onClear).toHaveBeenCalledTimes(1);
+    // バッジの情報がまだ無い（onPick なし）ときは選ぶ項目を隠す
+    expect(
+      screen.queryByRole("menuitem", { name: "バッジで絞り込む" }),
+    ).not.toBeInTheDocument();
   });
 });

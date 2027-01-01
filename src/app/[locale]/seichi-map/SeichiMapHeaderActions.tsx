@@ -1,12 +1,15 @@
 "use client";
 
-import { ActionIcon, Group, Tooltip } from "@mantine/core";
+import { ActionIcon, Box, Group, Tooltip } from "@mantine/core";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { FiBarChart2, FiSettings, FiShare2 } from "react-icons/fi";
 import { Link } from "@/i18n/navigation";
 
 type Props = {
   isSharedView: boolean;
+  /** レベル・称号を表示するプレイヤーカード。共有マップでは持ち主のもの。sm 未満は見出しの下に全幅で出す */
+  playerCard?: ReactNode;
   onOpenSettings: () => void;
   onOpenShare: () => void;
   showNicknamePrompt?: boolean;
@@ -34,11 +37,12 @@ export const shouldShowNicknameRegistrationPrompt = ({
   !promptDismissed;
 
 /**
- * 見出しの右側に置く操作。無地のアイコンボタン3つ（ランキング・共有・設定）だけにして、
+ * 見出しの右側に置く操作。プレイヤーカード（lg 以上）と、無地のアイコンボタン3つ（ランキング・共有・設定）だけにして、
  * 色と文字を減らす。利用者数は出典の行に置く（呼び出し側）。
  */
 export function SeichiMapHeaderActions({
   isSharedView,
+  playerCard,
   onOpenSettings,
   onOpenShare,
   showNicknamePrompt = false,
@@ -47,6 +51,11 @@ export function SeichiMapHeaderActions({
 
   return (
     <Group gap={4} wrap="nowrap" justify="flex-end" className="shrink-0">
+      {playerCard ? (
+        <Box visibleFrom="sm" mr="xs">
+          {playerCard}
+        </Box>
+      ) : null}
       <Tooltip label={t("ranking.open")} withArrow>
         <ActionIcon
           component={Link}

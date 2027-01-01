@@ -22,7 +22,9 @@ afterEach(() => {
 
 describe("saveSeichiMapVisit", () => {
   it("id が無ければ POST し、日付を UTC 0時の ISO 形式で送る", async () => {
-    const fetchMock = stubFetch(Response.json({ item: { id: "v1" } }));
+    const fetchMock = stubFetch(
+      Response.json({ item: { id: "v1" }, unlockedAchievements: [] }),
+    );
 
     const result = await saveSeichiMapVisit(input, messages);
 
@@ -37,7 +39,7 @@ describe("saveSeichiMapVisit", () => {
       note: "",
       url: "",
     });
-    expect(result).toEqual({ item: { id: "v1" } });
+    expect(result).toEqual({ item: { id: "v1" }, unlockedAchievements: [] });
   });
 
   it("id があれば PUT し、body に id を含める", async () => {

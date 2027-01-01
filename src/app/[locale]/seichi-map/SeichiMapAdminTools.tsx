@@ -8,15 +8,15 @@ import { FiChevronDown, FiChevronUp, FiTool } from "react-icons/fi";
 import { useAdminMode } from "../../context/AdminModeContext";
 
 /**
- * 管理者だけに見える同期ツールの置き場。
+ * 聖地マップの管理者（サイト全体の管理者を含む）だけに見える同期ツールの置き場。
  * 開いたままだと地図が下に押し出されるため、既定では折りたたんでおく。
  */
 export function SeichiMapAdminTools({ children }: { children: ReactNode }) {
-  const { enabled } = useAdminMode();
+  const { seichiMapEnabled } = useAdminMode();
   const t = useTranslations("SeichiMapComplete");
   const [opened, { toggle }] = useDisclosure(false);
 
-  if (!enabled) return null;
+  if (!seichiMapEnabled) return null;
 
   return (
     <Stack gap="xs" mb="md">

@@ -1,6 +1,9 @@
 import type { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
-import { isAdminGoogleAccountId } from "@/app/lib/adminConfig";
+import {
+  isAdminGoogleAccountId,
+  isSeichiMapAdminGoogleAccountId,
+} from "@/app/lib/adminConfig";
 
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
@@ -42,6 +45,9 @@ export const authOptions: NextAuthOptions = {
       }
       if (session.user) {
         session.user.isAdmin = isAdminGoogleAccountId(session.user.id);
+        session.user.isSeichiMapAdmin = isSeichiMapAdminGoogleAccountId(
+          session.user.id,
+        );
       }
       return session;
     },

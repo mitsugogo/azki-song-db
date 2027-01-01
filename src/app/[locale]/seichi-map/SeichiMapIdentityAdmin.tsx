@@ -21,8 +21,8 @@ import type {
 type Props = { onReload: () => Promise<boolean> };
 
 export function SeichiMapIdentityAdmin(props: Props) {
-  const { enabled } = useAdminMode();
-  return enabled ? <EnabledIdentityAdmin {...props} /> : null;
+  const { seichiMapEnabled } = useAdminMode();
+  return seichiMapEnabled ? <EnabledIdentityAdmin {...props} /> : null;
 }
 
 function EnabledIdentityAdmin({ onReload }: Props) {

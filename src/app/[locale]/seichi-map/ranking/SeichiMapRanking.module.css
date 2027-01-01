@@ -7,6 +7,14 @@
   justify-content: center;
 }
 
+/* 1〜3位のリングは少し大きいので、同じ幅の枠に入れて名前の頭をそろえる */
+.ringSlot {
+  display: flex;
+  flex: 0 0 auto;
+  width: 44px;
+  justify-content: center;
+}
+
 .rankNumber {
   font-variant-numeric: tabular-nums;
 }
@@ -50,7 +58,7 @@
   box-shadow: var(--mantine-shadow-md);
 }
 
-/* 押すと聖地マップでその地点を開く行。枠は付けず、マウスを乗せたときだけうすい背景を出す */
+/* 押すと聖地マップ（その地点・その人の共有マップ）を開く行。枠は付けず、マウスを乗せたときだけうすい背景を出す */
 .linkRow,
 .plainRow {
   margin-inline: calc(var(--mantine-spacing-xs) * -1);
@@ -68,9 +76,50 @@
   );
 }
 
-/* 行の右端の矢印 */
+/* 行の右端の矢印。押せない行も同じ幅を空けて、件数の位置をそろえる */
 .chevronSlot {
   display: flex;
   flex: 0 0 16px;
   color: var(--mantine-color-dimmed);
+}
+
+/* 獲得数のランキングで、名前の下に並べるレア度ごとの数 */
+.rarityCounts {
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.rarityCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 一覧は長い行を読みやすい幅に収める */
+.content {
+  max-width: 760px;
+}
+
+/* タブは折り返さず、はみ出した分は横にスクロールする */
+.tabList {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  box-shadow: inset 0 -2px 0 var(--tab-border-color);
+}
+
+/* Mantine の下線は見えている幅の分しかなく、スクロールすると中身と一緒に流れて途中で切れる。
+   スクロールしても動かない box-shadow で引き直す */
+.tabList::before {
+  display: none;
+}
+
+.tabList::-webkit-scrollbar {
+  display: none;
+}
+
+.tabList > * {
+  flex-shrink: 0;
+  white-space: nowrap;
 }

@@ -19,6 +19,14 @@ export function filterSeichiMapLocationsByVisit<T>(
   return locations.filter((location) => isVisited(location) === wantVisited);
 }
 
+/** 指定した ID の地点だけに絞る（バッジの対象地点で絞り込むときに使う） */
+export function filterSeichiMapLocationsByIds<T extends { id: string }>(
+  locations: readonly T[],
+  ids: ReadonlySet<string>,
+): T[] {
+  return locations.filter((location) => ids.has(location.id));
+}
+
 export function readSeichiMapVisitFilter(
   storage: Pick<Storage, "getItem"> | null | undefined,
 ): SeichiMapVisitFilter {

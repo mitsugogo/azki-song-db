@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  filterSeichiMapLocationsByIds,
   filterSeichiMapLocationsByVisit,
   isSeichiMapVisitFilter,
   readSeichiMapVisitFilter,
@@ -77,5 +78,13 @@ describe("seichi map visit filter", () => {
       ),
     ).not.toThrow();
     expect(readSeichiMapVisitFilter(null)).toBe("all");
+  });
+
+  it("ID の集合に含まれる地点だけを、元の並びのまま返す", () => {
+    const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
+    expect(
+      filterSeichiMapLocationsByIds(items, new Set(["c", "a", "x"])),
+    ).toEqual([{ id: "a" }, { id: "c" }]);
+    expect(filterSeichiMapLocationsByIds(items, new Set())).toEqual([]);
   });
 });

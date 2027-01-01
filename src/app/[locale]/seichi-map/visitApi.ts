@@ -16,8 +16,9 @@ export type SaveSeichiMapVisitMessages = {
   updateFailed: string;
 };
 
-export type SaveSeichiMapVisitResult<TItem> = {
+export type SaveSeichiMapVisitResult<TItem, TUnlocked> = {
   item?: TItem;
+  unlockedAchievements?: TUnlocked[];
 };
 
 const readErrorMessage = async (response: Response) => {
@@ -27,10 +28,10 @@ const readErrorMessage = async (response: Response) => {
   return payload.error;
 };
 
-export async function saveSeichiMapVisit<TItem>(
+export async function saveSeichiMapVisit<TItem, TUnlocked = unknown>(
   input: SaveSeichiMapVisitInput,
   messages: SaveSeichiMapVisitMessages,
-): Promise<SaveSeichiMapVisitResult<TItem>> {
+): Promise<SaveSeichiMapVisitResult<TItem, TUnlocked>> {
   const response = await fetch("/api/seichi-map/visited", {
     method: input.id ? "PUT" : "POST",
     headers: { "Content-Type": "application/json" },
@@ -51,9 +52,10 @@ export async function saveSeichiMapVisit<TItem>(
     );
   }
 
-  return (await response
-    .json()
-    .catch(() => ({}))) as SaveSeichiMapVisitResult<TItem>;
+  return (await response.json().catch(() => ({}))) as SaveSeichiMapVisitResult<
+    TItem,
+    TUnlocked
+  >;
 }
 
 export async function deleteSeichiMapVisit(

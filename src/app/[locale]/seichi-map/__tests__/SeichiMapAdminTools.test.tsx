@@ -35,7 +35,7 @@ describe("SeichiMapAdminTools", () => {
   });
 
   it("管理者モードでなければ何も表示しない", () => {
-    useAdminMode.mockReturnValue({ enabled: false });
+    useAdminMode.mockReturnValue({ seichiMapEnabled: false });
     renderTools();
 
     expect(screen.queryByText("admin-panel")).not.toBeInTheDocument();
@@ -45,7 +45,7 @@ describe("SeichiMapAdminTools", () => {
   });
 
   it("管理者モードでは既定で折りたたみ、ボタンで開閉する", () => {
-    useAdminMode.mockReturnValue({ enabled: true });
+    useAdminMode.mockReturnValue({ seichiMapEnabled: true });
     renderTools();
 
     const toggle = screen.getByRole("button", { name: "admin.toggle" });

@@ -5,9 +5,13 @@ const {
   loadVisitorRankingMock,
   loadAdministrativeAreaMock,
   parseSeichiMapKmlMock,
+  loadRankingBadgesMock,
+  loadShareIdsMock,
   getSessionMock,
 } = vi.hoisted(() => ({
   getSessionMock: vi.fn(),
+  loadShareIdsMock: vi.fn(),
+  loadRankingBadgesMock: vi.fn(),
   loadLocationRankingMock: vi.fn(),
   loadVisitorRankingMock: vi.fn(),
   loadAdministrativeAreaMock: vi.fn(),
@@ -33,6 +37,14 @@ vi.mock("@/app/lib/seichiMapVisitedSheet", () => ({
   loadSeichiMapVisitorRanking: loadVisitorRankingMock,
 }));
 
+vi.mock("@/app/lib/server/seichiMapAchievements", () => ({
+  loadSeichiMapRankingBadges: loadRankingBadgesMock,
+}));
+
+vi.mock("@/app/lib/seichiMapShareSheet", () => ({
+  loadSeichiMapShareIdsByUserIds: loadShareIdsMock,
+}));
+
 vi.mock("@/app/lib/authSession", () => ({
   getOptionalServerSession: getSessionMock,
 }));
@@ -44,6 +56,21 @@ vi.mock("@/app/lib/server/seichiMapIdentityRegistry", () => ({
 import { loadSeichiMapIdentityRegistry } from "@/app/lib/server/seichiMapIdentityRegistry";
 
 import { GET } from "../route";
+
+const badge = {
+  level: 7,
+  points: 540,
+  title: {
+    achievementId: "rail",
+    name: { ja: "鉄分補給", en: "Iron Supplement" },
+    metric: "LOCATION_COUNT",
+    level: 6,
+    thresholdType: "PERCENT",
+    thresholdValue: 100,
+    rarity: "UR",
+    holderRate: 0.01,
+  },
+};
 
 describe("seichi-map ranking route", () => {
   beforeEach(() => {
@@ -64,6 +91,10 @@ describe("seichi-map ranking route", () => {
       { userId: "user-secret-a", nickname: "開拓者A", visitCount: 8 },
       { userId: "user-secret-b", nickname: null, visitCount: 5 },
     ]);
+    loadRankingBadgesMock.mockResolvedValue(
+      new Map([["user-secret-a", badge]]),
+    );
+    loadShareIdsMock.mockResolvedValue(new Map());
     loadAdministrativeAreaMock.mockImplementation(
       ({ latitude }: { latitude: number }) =>
         Promise.resolve(latitude === 35 ? "千葉県千葉市" : "千葉県習志野市"),
@@ -104,10 +135,26 @@ describe("seichi-map ranking route", () => {
         },
       ],
       visitors: [
-        { nickname: "開拓者A", visitCount: 8, isSelf: false },
-        { nickname: null, visitCount: 5, isSelf: false },
+        {
+          nickname: "開拓者A",
+          visitCount: 8,
+          achievement: badge,
+          isSelf: false,
+          sharedMapUrl: null,
+        },
+        {
+          nickname: null,
+          visitCount: 5,
+          achievement: null,
+          isSelf: false,
+          sharedMapUrl: null,
+        },
       ],
     });
+    expect(loadRankingBadgesMock).toHaveBeenCalledWith([
+      "user-secret-a",
+      "user-secret-b",
+    ]);
     expect(JSON.stringify(data)).not.toContain("userId");
     expect(JSON.stringify(data)).not.toContain("user-secret");
     expect(JSON.stringify(data)).not.toContain("shareId");
@@ -116,6 +163,73 @@ describe("seichi-map ranking route", () => {
       "aaaaaaaaaaaaaaaa",
       "bbbbbbbbbbbbbbbb",
     ]);
+  });
+
+  it("バッジの集計に失敗してもランキングは返す", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    loadRankingBadgesMock.mockRejectedValue(new Error("table missing"));
+
+    const response = await GET();
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.visitors).toEqual([
+      {
+        nickname: "開拓者A",
+        visitCount: 8,
+        achievement: null,
+        isSelf: false,
+        sharedMapUrl: null,
+      },
+      {
+        nickname: null,
+        visitCount: 5,
+        achievement: null,
+        isSelf: false,
+        sharedMapUrl: null,
+      },
+    ]);
+    consoleError.mockRestore();
+  });
+
+  it("ニックネームを公開していて共有している人にだけ、共有マップへのリンクを付ける", async () => {
+    loadShareIdsMock.mockResolvedValue(
+      new Map([
+        ["user-secret-a", "11111111-2222-4333-8444-555555555555"],
+        // 匿名の人の共有は、返ってきても使わない
+        ["user-secret-b", "66666666-7777-4888-8999-000000000000"],
+      ]),
+    );
+
+    const data = await (await GET()).json();
+
+    expect(loadShareIdsMock).toHaveBeenCalledWith(["user-secret-a"]);
+    expect(
+      data.visitors.map(
+        (visitor: { sharedMapUrl: string | null }) => visitor.sharedMapUrl,
+      ),
+    ).toEqual(["/seichi-map?share=11111111-2222-4333-8444-555555555555", null]);
+    expect(JSON.stringify(data)).not.toContain("66666666");
+    expect(JSON.stringify(data)).not.toContain("user-secret");
+  });
+
+  it("共有の取得に失敗してもランキングは返す", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    loadShareIdsMock.mockRejectedValue(new Error("db down"));
+
+    const response = await GET();
+
+    expect(response.status).toBe(200);
+    expect(
+      (await response.json()).visitors.every(
+        (visitor: { sharedMapUrl: string | null }) => !visitor.sharedMapUrl,
+      ),
+    ).toBe(true);
+    consoleError.mockRestore();
   });
 
   it("ログイン中の自分の行にだけ isSelf を付け、識別子は返さない", async () => {
